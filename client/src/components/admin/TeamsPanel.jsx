@@ -2,7 +2,7 @@ import { useState } from "react";
 import api, { errorText } from "../../api.js";
 import { fmt } from "../../lib/format.js";
 
-function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [] }) {
+function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assignedPlayerIds = [] }) {
   const [form, setForm] = useState({
     name: initial?.name || "",
     shortName: initial?.shortName || "",
@@ -16,8 +16,10 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [] }) {
   const [busy, setBusy] = useState(false);
   const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
   const budget = Number(form.totalPoints) - Number(form.fixedPoints);
+  const assignedIds = new Set(assignedPlayerIds);
   const poolPlayers = players.filter((p) =>
     p.status === "UNSOLD_POOL" &&
+    (!assignedIds.has(p.id) || p.id === form.captainPlayerId || p.id === form.iconPlayerId) &&
     (!p.fixedForTeam || p.id === form.captainPlayerId || p.id === form.iconPlayerId)
   );
 
@@ -76,6 +78,10 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [] }) {
 
 export default function TeamsPanel({ seasonId, teams, players = [], reload, notify }) {
   const [editingId, setEditingId] = useState(null);
+  const assignedPlayerIds = (exceptTeamId) => teams
+    .filter((team) => team.id !== exceptTeamId)
+    .flatMap((team) => [team.captainPlayerId, team.iconPlayerId])
+    .filter(Boolean);
 
   async function remove(team) {
     if (!window.confirm(`Delete ${team.name}?`)) return;
@@ -95,6 +101,7 @@ export default function TeamsPanel({ seasonId, teams, players = [], reload, noti
         <TeamForm
           submitLabel="Add team"
           players={players}
+          assignedPlayerIds={assignedPlayerIds()}
           onSubmit={async (payload) => {
             await api.post("/api/teams", { ...payload, seasonId });
             notify({ type: "ok", text: `${payload.name} was added.` });
@@ -114,6 +121,7 @@ export default function TeamsPanel({ seasonId, teams, players = [], reload, noti
                   initial={team}
                   submitLabel="Save changes"
                   players={players}
+                  assignedPlayerIds={assignedPlayerIds(team.id)}
                   onCancel={() => setEditingId(null)}
                   onSubmit={async (payload) => {
                     await api.put(`/api/teams/${team.id}`, payload);
