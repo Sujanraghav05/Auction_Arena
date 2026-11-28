@@ -1,147 +1,87 @@
-# AuctionArena
+# KPL Auction: Kodambakkam Premier League, Season 3
 
-A white-label, IPL-style player auction platform: live bidding, team purses,
-and a player dashboard with full auction-rate history across seasons. Built
-generically so you can rent it out to different leagues/events — just change
-the seed data and branding per deployment.
+Live player auction website: players with profile cards, live bidding, a public points table,
+sponsors, and an admin panel. Built from the AuctionArena project.
 
-## Stack
+**Stack:** React + Tailwind (client), Node + Express + Socket.IO (server), PostgreSQL on Neon (database).
 
-- **Backend:** Node.js, Express, Socket.IO, Prisma
-- **Database:** PostgreSQL
-- **Frontend:** React (Vite), Tailwind CSS, Recharts
-- **Auth:** JWT, 3 roles — ADMIN (runs the auction), TEAM (bids), VIEWER (read-only)
+## What is in this version
 
-## Project layout
+| You asked for | Where it is |
+|---|---|
+| Home page like the poster | `/` (KPL header, Season 3, Drugs Free Society, live player card, sponsors) |
+| Player profile like the poster | `/players/:id` (photo, Name, Proficiency, Category, Base Price, auction rate history) |
+| Only category, proficiency, name, image, base price (default 500) | No matches / runs / average anywhere |
+| No timer, but an End Auction button | Admin → Live auction → **End Auction** (also shown on the Live Auction page for the admin) |
+| Every player in the admin pool links to their profile | Admin → Player pool |
+| Points table for all 8 teams | `/points` (public, updates by itself after every sale) |
+| Sponsors from the poster, admin-only editing | `/sponsors` (admin sees Add / Edit / Remove) |
+| Login that never expires | Tokens have no expiry |
+| 104 players from the Google Form | Admin → Player pool → **Import from Google Form (CSV)** |
 
-```
-auction-arena/
-  server/     Express + Socket.IO API
-  client/     React frontend
-  render.yaml deployment config for Render
-```
+## Update your live site (already deployed on Render + Cloudflare Pages)
 
----
-
-## 1. Run it locally first
-
-Do this before deploying anything — it's much easier to debug on your own machine.
-
-### Database and backend
-Neon is configured for this project. From the project root, refresh its connection variables with:
-
-```bash
-neon deploy
-```
-
-Create `server/.env` from `server/.env.example` and set a long random `JWT_SECRET`. The backend loads Neon URLs from the root `.env.local` and fills other local settings from `server/.env`. Prisma reads the pooled `DATABASE_URL` and direct `DATABASE_URL_UNPOOLED` from the environment; do not put database URLs directly in the Prisma schema.
-
-```bash
-cd server
-npm install
-npm run prisma:push
-npm run dev
-```
-
-The schema command uses Neon's direct connection; the running app uses the pooled `DATABASE_URL`.
-After pulling schema changes, run `npm run prisma:push` before starting the app so the database includes the per-team budget field.
-
-A fresh database has no seed data. After promoting your account to admin, create and activate a season and add players from the Admin panel.
-
-### Frontend
-```bash
-cd client
-npm install
-npm run dev
-```
-Open the URL it prints (usually `http://localhost:5173`).
-
-### Make your first admin account
-There's no admin by default — the first registered user is a VIEWER. Promote
-yourself directly in the database:
-1. Register an account on the site.
-2. In the Neon dashboard, open the SQL editor and run:
-   ```sql
-   UPDATE "User" SET role = 'ADMIN' WHERE email = 'you@example.com';
+1. Copy the files from this zip over your project folder. **Keep your own `.env` and `.env.local` files** (they are not in this zip).
+2. Commit and push:
    ```
-3. Log out and back in on the site. You'll now see the Admin tab.
+   git add .
+   git commit -m "KPL auction version"
+   git push
+   ```
+3. Render rebuilds the server. Its build runs `prisma db push`, which only **adds** the new tables/columns. It does not delete your data. Check the Render log says the database is in sync.
+4. Cloudflare Pages rebuilds the website. Then refresh the site (on phones close and reopen the tab).
+5. Open `https://<your-render-url>/health`. It should say `ok`.
 
-To let a team log in and bid, create the team and assign a registered user to
-it from the **Users and Teams** section in the Admin panel. The user's role
-must be `TEAM`; assign the user to a team in the selected season. Set a custom
-starting budget when creating a team, or update its budget later from the same
-section. Changing a budget preserves the amount already spent and is rejected
-if the new budget is below that amount.
+## First-time setup (about 10 minutes)
 
-On the Live Auction page, assigned team users can enter a bid amount; accepted
-bids are broadcast to everyone in the room in the shared Live bids feed.
-Viewers can follow bids but cannot place them. The live feed is in memory and
-resets when the next player starts or the server restarts.
+1. Log in as admin → **Admin → Seasons** → create `KPL Season 3` → **Make active**.
+2. **Teams** tab → add the 8 teams (name, short name, captain, icon). Defaults are 50,000 total, 20,000 for captain + icon, squad of 11.
+3. **Player pool** tab → import the Google Form players (below) or add them one by one.
+4. Every captain registers on the site. Then **Users** tab → set them to *Team captain* and pick their team.
+5. **Live auction** tab → pick a player → **Start this player**. Captains bid on their phones; the admin can also bid for a team and undo a mistaken bid.
+6. When the shouting stops, press **End Auction**: the player goes to the highest bidder (or becomes *unsold* if nobody bid). The points table updates immediately.
 
----
+Before the real event, press **Seasons → Reset this season's auction** after your practice run.
 
-## 2. Deploy for real (free tier)
+## Getting the 104 players in from the Google Form
 
-**Use a dedicated account for this**, not your personal one, since you're
-handing it off to an organization. One email (even a new Gmail) signed up for
-everything below keeps ownership clean.
+1. In the Form: **Responses → Link to Sheets**. In the sheet: **File → Download → CSV**.
+2. Admin → Player pool → **Import from Google Form (CSV)** → choose the file.
+3. The site guesses which column is Name / Category / Proficiency / Photo. Check the dropdowns and the preview, then press Import. Running it twice is safe (existing names are skipped).
 
-### Database — Neon (already created above)
-Nothing more to do here.
+**Photos:** Google Forms stores uploaded photos in the form owner's Google Drive. For them to show on the site, open that Drive folder (named like "<form name> (File responses)") → Share → *Anyone with the link: Viewer*.
+Drive links can load slowly or stop working, so for photos that matter use **Edit → choose photo**, which stores the photo in your own database permanently.
 
-### Backend — Render
-1. Push this whole folder to a GitHub repo.
-2. Go to [render.com](https://render.com) → New → Web Service → connect the repo.
-3. Settings:
-   - Root directory: `server`
-   - Build command: `npm install && npx prisma db push`
-   - Start command: `npm start`
-4. Add environment variables (Render dashboard → Environment):
-   - `DATABASE_URL` — the pooled Neon connection string
-   - `DATABASE_URL_UNPOOLED` — the direct Neon connection string, used for schema deployment
-   - `JWT_SECRET` — a long random string
-   - `CLIENT_URL` — fill this in *after* step 3 below, once you have the frontend URL
-5. Deploy. Note the URL Render gives you, like `https://auction-arena-server.onrender.com`.
+## Auction rules built in
 
-### Frontend — Cloudflare Pages
-(Not Vercel — Vercel's free tier is for non-commercial use, and this will be used by an organization.)
-1. Go to [pages.cloudflare.com](https://pages.cloudflare.com) → Create project → connect the same repo.
-2. Settings:
-   - Root directory: `client`
-   - Build command: `npm run build`
-   - Output directory: `dist`
-3. Add environment variable: `VITE_API_URL` = your Render backend URL from above.
-4. Deploy. Note the URL it gives you, like `https://auction-arena.pages.dev`.
-5. Go back to Render and set `CLIENT_URL` to this Cloudflare Pages URL, then redeploy the backend.
+- Each team has 50,000 points. Captain + icon are fixed and cost 20,000 together, leaving 30,000 to spend on 9 players (squad of 11). All three numbers can be edited per team.
+- A team can never bid so much that it cannot afford the rest of its squad: it must keep 500 points (`MIN_PLAYER_PRICE`) for every empty slot.
+- The first bid can be the base price; after that each bid must beat the last by the minimum raise (default 100, the admin can change it live).
+- A team cannot outbid itself, and cannot bid once its squad is full.
 
-### Stop the backend from sleeping
-Render's free tier sleeps after 15 minutes idle — the first request after
-that takes ~50 seconds, which would ruin a live auction.
-1. Sign up free at [uptimerobot.com](https://uptimerobot.com).
-2. Add an HTTP monitor pointed at `https://<your-render-url>/health`, checked every 5 minutes.
+## Accounts
 
-This keeps it awake using well under Render's 750 free hours/month, since
-you're only running one service.
+- Logins do not expire. Roles are checked on the server every time, so removing someone's admin or captain access works immediately.
+- Changing `JWT_SECRET` on Render logs everybody out.
+- Google sign-in is not included. With 8 captains and one admin, email + password is simpler and has nothing extra to set up.
 
----
+## Run it on your computer
 
-## 3. Before the real auction day
+```
+npm install --prefix server
+npm install --prefix client
+cd server
+npm run prisma:push
+npm run dev            # backend on http://localhost:4000
+```
+In a second terminal: `cd client && npm run dev` (website on http://localhost:5173).
 
-- Open the live site yourself 10 minutes early to make sure everything's awake.
-- Get several people to log in as different teams and bid at once — test this
-  *before* the event, not during it.
-- Double check each team's purse (`purseLeft`) is set correctly for the season.
-- If this is a high-stakes event, upgrade just the Render service to the paid
-  tier (~$7) for that month so it never sleeps. Database and frontend can stay free.
+## Using it for another event
 
-## 4. Renting this out to another event
+Branding lives in `client/src/config.js` (league name, season, tagline, logo in `client/public/brand/`),
+the default sponsors in `server/src/lib/bootstrap.js` (logos in `client/public/sponsors/`), and the points rules are set per team in the Teams tab.
 
-Everything auction-specific is just data: seasons, teams, players. To stand up
-a new instance for another organizer:
-1. Duplicate the repo (or just run a second Render + Cloudflare Pages + Neon
-   deployment from the same repo).
-2. Create a new season, teams, and players for them.
-3. Swap the logo/name in `client/index.html` and `Navbar.jsx` if they want their own branding.
+## Security
 
-No code changes needed for a new event — that's the point of keeping it generic.
-# Auction_Arena
+- Never commit `.env` or `.env.local` (they hold your database password). Both are in `.gitignore`.
+- If a database password or storage key was ever pasted into a chat or email, rotate it in the Neon dashboard.

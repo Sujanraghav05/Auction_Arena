@@ -3,16 +3,39 @@ import api from "../api.js";
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem("token"));
-  const [loading, setLoading] = useState(true);
+function readSavedUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+}
 
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(readSavedUser);
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem("token")));
+
+  // The saved login never expires, but an admin may have changed this person's role since.
+  // Ask the server for the current role and team.
   useEffect(() => {
-    const saved = localStorage.getItem("user");
-    if (saved) setUser(JSON.parse(saved));
-    setLoading(false);
-  }, []);
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    api.get("/api/auth/me")
+      .then(({ data }) => {
+        if (!active) return;
+        localStorage.setItem("user", JSON.stringify(data.user));
+        setUser(data.user);
+      })
+      .catch(() => {})
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   function login(data) {
     localStorage.setItem("token", data.token);
@@ -39,9 +62,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user, token, loading, login, logout, register, loginWithCredentials }}
-    >
+    <AuthContext.Provider value={{ user, token, loading, login, logout, register, loginWithCredentials }}>
       {children}
     </AuthContext.Provider>
   );

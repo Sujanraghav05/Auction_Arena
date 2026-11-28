@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { fmt, fmtPrice } from "../lib/format.js";
+
+// Admin controls for the live auction: End Auction, bid on behalf of a team, undo, bid step,
+// and picking the next player. Used on both the Live Auction page and the Admin page.
+export default function LiveControls({ socket, state, teams = [], pool = [], seasonId }) {
+  const live = state?.status === "live";
+  const [teamId, setTeamId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [nextPlayerId, setNextPlayerId] = useState("");
+  const [step, setStep] = useState(state?.bidStep ?? 100);
+
+  // Suggest the lowest valid bid whenever the bidding changes.
+  useEffect(() => {
+    if (live) setAmount(String(state.nextBid));
+  }, [live, state?.nextBid, state?.playerId]);
+  useEffect(() => {
+    if (state?.bidStep) setStep(state.bidStep);
+  }, [state?.bidStep]);
+  useEffect(() => {
+    if (!pool.some((p) => p.id === nextPlayerId)) setNextPlayerId(pool[0]?.id || "");
+  }, [pool, nextPlayerId]);
+
+  if (!socket) return null;
+
+  function endAuction() {
+    const question = state.leadingTeamId
+      ? `Sell ${state.player.name} to ${state.leadingTeamName} for ${fmtPrice(state.currentBid)}?`
+      : `Nobody has bid. End the auction and mark ${state.player.name} as UNSOLD?`;
+    if (window.confirm(question)) socket.emit("admin:endAuction");
+  }
+
+  function placeBid(event) {
+    event.preventDefault();
+    if (!teamId) return;
+    socket.emit("admin:bidFor", { teamId, amount: Number(amount) });
+  }
+
+  function start(playerId) {
+    if (playerId) socket.emit("admin:startPlayer", { playerId, seasonId });
+  }
+
+  function startRandom() {
+    const fresh = pool.filter((p) => p.status === "UNSOLD_POOL");
+    const source = fresh.length ? fresh : pool;
+    if (source.length === 0) return;
+    start(source[Math.floor(Math.random() * source.length)].id);
+  }
+
+  return (
+    <div className="panel space-y-4 p-4">
+      <h2 className="font-poster text-xl uppercase text-kpl-gold">Admin controls</h2>
+
+      {live ? (
+        <>
+          <button onClick={endAuction} className="btn btn-red w-full !py-3 text-base">
+            End Auction — {state.leadingTeamId ? `sell to ${state.leadingTeamName}` : "mark unsold"}
+          </button>
+
+          <form onSubmit={placeBid} className="space-y-2 rounded-lg border border-white/10 p-3">
+            <p className="text-xs uppercase tracking-wider text-white/50">Place a bid for a team</p>
+            <select required className="input" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+              <option value="">Choose team...</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id} disabled={team.playersPending === 0}>
+                  {team.name} — {fmt(team.pointsLeft)} left, {team.playersPending} to buy
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2">
+              <input type="number" min="1" className="input" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Bid amount" />
+              <button disabled={!teamId} className="btn btn-gold whitespace-nowrap">Place bid</button>
+            </div>
+            <button type="button" onClick={() => socket.emit("admin:undoBid")} disabled={!state.bidHistory?.length} className="btn btn-ghost w-full !py-1">
+              Undo last bid
+            </button>
+          </form>
+        </>
+      ) : (
+        <div className="space-y-2 rounded-lg border border-white/10 p-3">
+          <p className="text-xs uppercase tracking-wider text-white/50">Start the next player ({pool.filter((p) => p.status === "UNSOLD_POOL").length} left in the pool)</p>
+          <select className="input" value={nextPlayerId} onChange={(e) => setNextPlayerId(e.target.value)} disabled={pool.length === 0}>
+            {pool.length === 0 && <option value="">Pool is empty</option>}
+            {pool.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.category}{p.status === "UNSOLD" ? " (unsold earlier)" : ""}</option>)}
+          </select>
+          <div className="flex gap-2">
+            <button onClick={() => start(nextPlayerId)} disabled={!nextPlayerId} className="btn btn-gold flex-1">Start this player</button>
+            <button onClick={startRandom} disabled={pool.length === 0} className="btn btn-ghost flex-1">Random player</button>
+          </div>
+        </div>
+      )}
+
+      <form
+        onSubmit={(event) => { event.preventDefault(); socket.emit("admin:setBidStep", { step: Number(step) }); }}
+        className="flex items-end gap-2"
+      >
+        <div className="flex-1">
+          <label className="label" htmlFor="bid-step">Minimum raise per bid</label>
+          <input id="bid-step" type="number" min="1" className="input" value={step} onChange={(e) => setStep(e.target.value)} />
+        </div>
+        <button className="btn btn-ghost">Save</button>
+      </form>
+    </div>
+  );
+}

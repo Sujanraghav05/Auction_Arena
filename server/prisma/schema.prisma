@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
@@ -15,8 +15,8 @@ enum Role {
 }
 
 enum PlayerStatus {
-  UNSOLD_POOL   // not yet auctioned this season
-  IN_AUCTION    // currently live under the hammer
+  UNSOLD_POOL // registered, not auctioned yet this season
+  IN_AUCTION  // currently being bid on
   SOLD
   UNSOLD
 }
@@ -33,55 +33,85 @@ model User {
 }
 
 model Season {
-  id            String          @id @default(cuid())
-  name          String          // e.g. "Season 1 - 2026"
-  isActive      Boolean         @default(false)
-  purseAmount   Int             @default(10000000) // default purse per team in this season
-  createdAt     DateTime        @default(now())
-  teams         Team[]
+  id             String          @id @default(cuid())
+  name           String          // e.g. "KPL Season 3"
+  isActive       Boolean         @default(false)
+  purseAmount    Int             @default(30000) // legacy field, team points are set per team now
+  createdAt      DateTime        @default(now())
+  teams          Team[]
   auctionResults AuctionResult[]
 }
 
+// Points rules per team (KPL): totalPoints 50,000. The captain and the icon player are
+// fixed and cost fixedPoints (20,000 together), so budget = totalPoints - fixedPoints = 30,000
+// is what the team can spend in the auction. purseLeft is what is still unspent.
 model Team {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   name        String
   shortName   String
   logoUrl     String?
-  budget      Int      @default(10000000)
-  purseLeft   Int      @default(10000000)
+  captainName String?
+  iconName    String?
+  totalPoints Int             @default(50000)
+  fixedPoints Int             @default(20000)
+  squadSize   Int             @default(11) // captain + icon + auctioned players
+  budget      Int             @default(30000)
+  purseLeft   Int             @default(30000)
   seasonId    String
-  season      Season   @relation(fields: [seasonId], references: [id])
+  season      Season          @relation(fields: [seasonId], references: [id])
   users       User[]
   results     AuctionResult[]
-  createdAt   DateTime @default(now())
+  createdAt   DateTime        @default(now())
 }
 
 model Player {
-  id          String   @id @default(cuid())
-  name        String
-  role        String   // Batsman / Bowler / All-rounder / Wicketkeeper
-  battingStyle String?
-  bowlingStyle String?
-  photoUrl    String?
-  basePrice   Int      @default(200000)
-  stats       Json?    // free-form career stats blob
-  status      PlayerStatus @default(UNSOLD_POOL)
-  createdAt   DateTime @default(now())
-  results     AuctionResult[]
+  id           String          @id @default(cuid())
+  name         String
+  // "category" and "proficiency" reuse the existing database columns (role, battingStyle)
+  // so deploying this version never needs a destructive migration.
+  category     String          @default("All Rounder") @map("role")
+  proficiency  String?         @map("battingStyle")
+  photoUrl     String?         // external image link (for example a Google Drive thumbnail)
+  photoData    String?         // uploaded photo, stored as a data URL and served via /api/players/:id/photo
+  hasPhotoData Boolean         @default(false)
+  basePrice    Int             @default(500)
+  status       PlayerStatus    @default(UNSOLD_POOL)
+  bowlingStyle String?         // legacy, no longer used
+  stats        Json?           // legacy, no longer used
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @default(now()) @updatedAt
+  results      AuctionResult[]
 }
 
 // One row per player per season = their auction-rate history
 model AuctionResult {
-  id         String   @id @default(cuid())
-  playerId   String
-  player     Player   @relation(fields: [playerId], references: [id])
-  seasonId   String
-  season     Season   @relation(fields: [seasonId], references: [id])
-  teamId     String?
-  team       Team?    @relation(fields: [teamId], references: [id])
-  soldPrice  Int?     // null if unsold
-  status     PlayerStatus @default(UNSOLD)
-  createdAt  DateTime @default(now())
+  id        String       @id @default(cuid())
+  playerId  String
+  player    Player       @relation(fields: [playerId], references: [id])
+  seasonId  String
+  season    Season       @relation(fields: [seasonId], references: [id])
+  teamId    String?
+  team      Team?        @relation(fields: [teamId], references: [id])
+  soldPrice Int?         // null if unsold
+  soldAt    DateTime?
+  status    PlayerStatus @default(UNSOLD)
+  createdAt DateTime     @default(now())
 
   @@unique([playerId, seasonId])
+  @@index([seasonId, status])
+}
+
+model Sponsor {
+  id         String   @id @default(cuid())
+  name       String
+  logoUrl    String   // "/sponsors/x.png" (bundled with the site) or an uploaded data URL
+  websiteUrl String?
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+// Tiny key/value store (for example: have the default sponsors been seeded yet)
+model Setting {
+  key   String @id
+  value String
 }

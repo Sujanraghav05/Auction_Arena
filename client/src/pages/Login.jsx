@@ -1,74 +1,51 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { errorText } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Login() {
   const { loginWithCredentials, register } = useAuth();
-  const [mode, setMode] = useState("login"); // login | register
+  const [mode, setMode] = useState("login");
   const [form, setForm] = useState({ email: "", password: "", name: "" });
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
     setError("");
+    setBusy(true);
     try {
-      if (mode === "login") {
-        await loginWithCredentials(form.email, form.password);
-      } else {
-        await register(form);
-      }
+      if (mode === "login") await loginWithCredentials(form.email, form.password);
+      else await register(form);
       navigate("/");
-    } catch (err) {
-      setError(
-        err.response?.data?.error ||
-          (err.request
-            ? "Could not reach the server. Check that the backend is running and VITE_API_URL is correct."
-            : err.message)
-      );
+    } catch (requestError) {
+      setError(errorText(requestError, "Could not sign in"));
+    } finally {
+      setBusy(false);
     }
   }
 
+  const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+
   return (
-    <div className="max-w-sm mx-auto mt-16 bg-slate-900 p-6 rounded-lg border border-slate-800">
-      <h1 className="text-xl font-bold mb-4">{mode === "login" ? "Login" : "Create account"}</h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        {mode === "register" && (
-          <input
-            placeholder="Name"
-            className="bg-slate-800 rounded px-3 py-2 outline-none"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-        )}
-        <input
-          placeholder="Email"
-          type="email"
-          className="bg-slate-800 rounded px-3 py-2 outline-none"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-        />
-        <input
-          placeholder="Password"
-          type="password"
-          className="bg-slate-800 rounded px-3 py-2 outline-none"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
-        {error && <p className="text-red-400 text-sm">{error}</p>}
-        <button className="bg-amber-500 text-slate-950 font-medium rounded py-2">
-          {mode === "login" ? "Login" : "Register"}
+    <div className="mx-auto mt-12 max-w-sm px-4">
+      <div className="panel p-6">
+        <h1 className="mb-4 font-poster text-2xl uppercase"><span className="gold-text">{mode === "login" ? "Login" : "Create account"}</span></h1>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          {mode === "register" && <input required placeholder="Your name" className="input" value={form.name} onChange={set("name")} autoComplete="name" />}
+          <input required placeholder="Email" type="email" className="input" value={form.email} onChange={set("email")} autoComplete="email" />
+          <input required placeholder="Password (6+ characters)" type="password" className="input" value={form.password} onChange={set("password")} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+          <button disabled={busy} className="btn btn-gold">{busy ? "Please wait..." : mode === "login" ? "Login" : "Register"}</button>
+        </form>
+        <button type="button" className="mt-3 text-sm text-white/70 underline" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>
+          {mode === "login" ? "Need an account? Register" : "Have an account? Login"}
         </button>
-      </form>
-      <button
-        className="text-sm text-slate-400 mt-3 underline"
-        onClick={() => setMode(mode === "login" ? "register" : "login")}
-      >
-        {mode === "login" ? "Need an account? Register" : "Have an account? Login"}
-      </button>
-      <p className="text-xs text-slate-500 mt-4">
-        New accounts start as viewers. An admin must promote you to a team or admin role.
-      </p>
+        <p className="mt-4 text-xs text-white/50">
+          You stay logged in on this device until you press Logout. New accounts are viewers; an admin gives team captains their team access.
+        </p>
+      </div>
     </div>
   );
 }

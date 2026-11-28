@@ -32,6 +32,9 @@ router.patch("/:id/role", requireAuth, requireRole("ADMIN"), async (req, res) =>
     if (!roles.includes(role)) {
       return res.status(400).json({ error: "Choose ADMIN, TEAM, or VIEWER" });
     }
+    if (req.params.id === req.user.id && role !== "ADMIN") {
+      return res.status(400).json({ error: "You cannot remove your own admin access" });
+    }
 
     let assignedTeamId = null;
     if (role === "TEAM") {

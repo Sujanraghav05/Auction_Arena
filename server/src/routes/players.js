@@ -1,83 +1,270 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import prisma from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import {
+  PLAYER_LIST_SELECT,
+  ValidationError,
+  cleanName,
+  normalizeCategory,
+  normalizeProficiency,
+  parseBasePrice,
+  parsePhotoInput,
+  toPublicPlayer,
+} from "../lib/playerFields.js";
 
 const router = Router();
+const admin = [requireAuth, requireRole("ADMIN")];
 
-// Public: list all players (optionally filter by status/season)
+// Public: list players. With ?seasonId the status/sale info is that season's (the auction pool).
 router.get("/", async (req, res) => {
-  const { status, seasonId } = req.query;
-  const resultFilter = {
-    ...(seasonId ? { seasonId } : {}),
-    ...(status ? { status } : {}),
-  };
-  const players = await prisma.player.findMany({
-    where: seasonId || status ? { results: { some: resultFilter } } : undefined,
-    include: seasonId || status ? { results: { where: resultFilter, select: { status: true } } } : undefined,
-    orderBy: { name: "asc" },
-  });
-  res.json(players.map(({ results, ...player }) => ({
-    ...player,
-    // When filtering by a season, its auction status is the relevant status.
-    status: results?.[0]?.status ?? player.status,
-  })));
+  try {
+    const { status, seasonId } = req.query;
+    if (seasonId) {
+      const results = await prisma.auctionResult.findMany({
+        where: { seasonId, ...(status ? { status } : {}) },
+        select: {
+          status: true,
+          soldPrice: true,
+          team: { select: { id: true, name: true, shortName: true } },
+          player: { select: PLAYER_LIST_SELECT },
+        },
+        orderBy: { player: { name: "asc" } },
+      });
+      return res.json(results.map(({ player, status: seasonStatus, soldPrice, team }) => ({
+        ...toPublicPlayer(player),
+        status: seasonStatus,
+        soldPrice,
+        team,
+      })));
+    }
+    const players = await prisma.player.findMany({
+      where: status ? { status } : undefined,
+      select: PLAYER_LIST_SELECT,
+      orderBy: { name: "asc" },
+    });
+    res.json(players.map(toPublicPlayer));
+  } catch (error) {
+    console.error("Failed to list players:", error);
+    res.status(500).json({ error: "Could not load players" });
+  }
+});
+
+// Public: serves an uploaded photo as a normal, cacheable image.
+router.get("/:id/photo", async (req, res) => {
+  try {
+    const player = await prisma.player.findUnique({
+      where: { id: req.params.id },
+      select: { photoData: true },
+    });
+    const match = player?.photoData?.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
+    if (!match) return res.status(404).send("No photo");
+    res.set("Content-Type", match[1]);
+    res.set("Cache-Control", "public, max-age=604800, immutable");
+    res.set("Cross-Origin-Resource-Policy", "cross-origin");
+    res.send(Buffer.from(match[2], "base64"));
+  } catch (error) {
+    console.error("Failed to load photo:", error);
+    res.status(500).send("Could not load photo");
+  }
 });
 
 // Public: single player profile + full auction-rate history across seasons
 router.get("/:id", async (req, res) => {
-  const player = await prisma.player.findUnique({
-    where: { id: req.params.id },
-    include: {
-      results: {
-        include: { season: true, team: true },
-        orderBy: { createdAt: "asc" },
+  try {
+    const { photoData, ...fields } = (await prisma.player.findUnique({
+      where: { id: req.params.id },
+      include: {
+        results: {
+          include: { season: true, team: { select: { id: true, name: true, shortName: true } } },
+          orderBy: { createdAt: "asc" },
+        },
       },
-    },
-  });
-  if (!player) return res.status(404).json({ error: "Player not found" });
-  res.json(player);
-});
-
-// Admin: create player
-router.post("/", requireAuth, requireRole("ADMIN"), async (req, res) => {
-  const { name, role, battingStyle, bowlingStyle, photoUrl, basePrice, stats, seasonId } = req.body;
-  if (!name || !role || !seasonId) return res.status(400).json({ error: "name, role, and season are required" });
-  if (basePrice !== undefined && (!Number.isSafeInteger(basePrice) || basePrice <= 0)) {
-    return res.status(400).json({ error: "Base price must be a positive whole number" });
+    })) || {};
+    if (!fields.id) return res.status(404).json({ error: "Player not found" });
+    res.json(toPublicPlayer({ ...fields, photoData }));
+  } catch (error) {
+    console.error("Failed to load player:", error);
+    res.status(500).json({ error: "Could not load player" });
   }
-  if (photoUrl && !/^data:image\/(?:png|jpe?g|webp|gif);base64,|^https?:\/\//i.test(photoUrl)) {
-    return res.status(400).json({ error: "Photo must be an image upload or an HTTP(S) URL" });
+});
+
+// Admin: add one player to a season's pool
+router.post("/", ...admin, async (req, res) => {
+  try {
+    const { seasonId } = req.body;
+    const name = cleanName(req.body.name);
+    if (!name || !seasonId) return res.status(400).json({ error: "Player name and season are required" });
+    const season = await prisma.season.findUnique({ where: { id: seasonId } });
+    if (!season) return res.status(404).json({ error: "Season not found" });
+
+    const photo = parsePhotoInput(req.body.photo);
+    const player = await prisma.$transaction(async (tx) => {
+      const created = await tx.player.create({
+        data: {
+          name,
+          category: normalizeCategory(req.body.category),
+          proficiency: normalizeProficiency(req.body.proficiency),
+          basePrice: parseBasePrice(req.body.basePrice),
+          photoUrl: photo.photoUrl ?? null,
+          photoData: photo.photoData ?? null,
+          hasPhotoData: Boolean(photo.photoData),
+        },
+        select: PLAYER_LIST_SELECT,
+      });
+      await tx.auctionResult.create({
+        data: { playerId: created.id, seasonId, status: "UNSOLD_POOL" },
+      });
+      return created;
+    });
+    res.status(201).json(toPublicPlayer(player));
+  } catch (error) {
+    if (error instanceof ValidationError) return res.status(400).json({ error: error.message });
+    console.error("Failed to create player:", error);
+    res.status(500).json({ error: "Could not add player" });
   }
-  if (photoUrl?.length > 4_500_000) return res.status(400).json({ error: "Photo is too large. Choose an image under 3 MB." });
-
-  const season = await prisma.season.findUnique({ where: { id: seasonId } });
-  if (!season) return res.status(404).json({ error: "Season not found" });
-
-  const player = await prisma.$transaction(async (tx) => {
-    const createdPlayer = await tx.player.create({
-      data: { name, role, battingStyle, bowlingStyle, photoUrl, basePrice: basePrice ?? 200000, stats },
-    });
-    await tx.auctionResult.create({
-      data: { playerId: createdPlayer.id, seasonId, status: "UNSOLD_POOL" },
-    });
-    return createdPlayer;
-  });
-  res.status(201).json(player);
 });
 
-// Admin: update player
-router.put("/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
-  const player = await prisma.player.update({
-    where: { id: req.params.id },
-    data: req.body,
-  });
-  res.json(player);
+// Admin: import many players at once (from the Google Form spreadsheet)
+router.post("/bulk", ...admin, async (req, res) => {
+  try {
+    const { seasonId, players } = req.body;
+    if (!seasonId || !Array.isArray(players) || players.length === 0) {
+      return res.status(400).json({ error: "Choose a season and send at least one player" });
+    }
+    if (players.length > 300) return res.status(400).json({ error: "Import at most 300 players at a time" });
+    const season = await prisma.season.findUnique({ where: { id: seasonId } });
+    if (!season) return res.status(404).json({ error: "Season not found" });
+
+    const known = await prisma.player.findMany({
+      select: { id: true, name: true, results: { where: { seasonId }, select: { id: true } } },
+    });
+    const byName = new Map(known.map((p) => [p.name.toLowerCase(), p]));
+
+    const newPlayers = [];
+    const linkIds = [];
+    const invalid = [];
+    let skipped = 0;
+    const seenInBatch = new Set();
+
+    players.forEach((row, index) => {
+      const name = cleanName(row?.name);
+      if (!name) return invalid.push({ row: index + 1, reason: "Missing name" });
+      const key = name.toLowerCase();
+      if (seenInBatch.has(key)) { skipped += 1; return; }
+      seenInBatch.add(key);
+
+      const existing = byName.get(key);
+      if (existing) {
+        if (existing.results.length) skipped += 1;
+        else linkIds.push(existing.id);
+        return;
+      }
+      try {
+        const photo = parsePhotoInput(row.photoUrl ? String(row.photoUrl) : undefined);
+        if (photo.photoData) throw new Error("Photos must be links when importing");
+        newPlayers.push({
+          id: randomUUID(),
+          name,
+          category: normalizeCategory(row.category),
+          proficiency: normalizeProficiency(row.proficiency),
+          basePrice: parseBasePrice(row.basePrice),
+          photoUrl: photo.photoUrl ?? null,
+        });
+      } catch (error) {
+        invalid.push({ row: index + 1, name, reason: error.message });
+      }
+    });
+
+    await prisma.$transaction([
+      prisma.player.createMany({ data: newPlayers }),
+      prisma.auctionResult.createMany({
+        data: [...newPlayers.map((p) => p.id), ...linkIds].map((playerId) => ({
+          playerId,
+          seasonId,
+          status: "UNSOLD_POOL",
+        })),
+        skipDuplicates: true,
+      }),
+    ]);
+
+    res.json({ created: newPlayers.length, linked: linkIds.length, skipped, invalid });
+  } catch (error) {
+    console.error("Bulk import failed:", error);
+    res.status(500).json({ error: "Import failed. Nothing was saved, please try again." });
+  }
 });
 
-// Admin: delete player
-router.delete("/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
-  await prisma.player.delete({ where: { id: req.params.id } });
-  res.status(204).send();
+// Admin: put every existing player into a (new) season's pool, so history carries over
+router.post("/register-season", ...admin, async (req, res) => {
+  try {
+    const { seasonId } = req.body;
+    const season = await prisma.season.findUnique({ where: { id: seasonId || "" } });
+    if (!season) return res.status(404).json({ error: "Season not found" });
+    const players = await prisma.player.findMany({ select: { id: true } });
+    const result = await prisma.auctionResult.createMany({
+      data: players.map((p) => ({ playerId: p.id, seasonId, status: "UNSOLD_POOL" })),
+      skipDuplicates: true,
+    });
+    res.json({ added: result.count });
+  } catch (error) {
+    console.error("Failed to register players for season:", error);
+    res.status(500).json({ error: "Could not add players to the season" });
+  }
+});
+
+// Admin: edit a player (only these fields can be changed)
+router.put("/:id", ...admin, async (req, res) => {
+  try {
+    const data = {};
+    if (req.body.name !== undefined) {
+      const name = cleanName(req.body.name);
+      if (!name) return res.status(400).json({ error: "Player name cannot be empty" });
+      data.name = name;
+    }
+    if (req.body.category !== undefined) data.category = normalizeCategory(req.body.category);
+    if (req.body.proficiency !== undefined) data.proficiency = normalizeProficiency(req.body.proficiency);
+    if (req.body.basePrice !== undefined) data.basePrice = parseBasePrice(req.body.basePrice);
+    const photo = parsePhotoInput(req.body.photo);
+    if (photo.change) {
+      data.photoUrl = photo.photoUrl;
+      data.photoData = photo.photoData;
+      data.hasPhotoData = Boolean(photo.photoData);
+    }
+    const player = await prisma.player.update({
+      where: { id: req.params.id },
+      data,
+      select: PLAYER_LIST_SELECT,
+    });
+    res.json(toPublicPlayer(player));
+  } catch (error) {
+    if (error.code === "P2025") return res.status(404).json({ error: "Player not found" });
+    if (error instanceof ValidationError) return res.status(400).json({ error: error.message });
+    console.error("Failed to update player:", error);
+    res.status(500).json({ error: "Could not update player" });
+  }
+});
+
+// Admin: remove a player (not allowed once sold or while being auctioned)
+router.delete("/:id", ...admin, async (req, res) => {
+  try {
+    const player = await prisma.player.findUnique({
+      where: { id: req.params.id },
+      select: { status: true, results: { select: { status: true } } },
+    });
+    if (!player) return res.status(404).json({ error: "Player not found" });
+    if (player.status === "IN_AUCTION" || player.results.some((r) => r.status === "SOLD" || r.status === "IN_AUCTION")) {
+      return res.status(400).json({ error: "This player has been sold or is being auctioned. Reset the season first." });
+    }
+    await prisma.$transaction([
+      prisma.auctionResult.deleteMany({ where: { playerId: req.params.id } }),
+      prisma.player.delete({ where: { id: req.params.id } }),
+    ]);
+    res.status(204).send();
+  } catch (error) {
+    console.error("Failed to delete player:", error);
+    res.status(500).json({ error: "Could not delete player" });
+  }
 });
 
 export default router;
