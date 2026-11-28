@@ -19,7 +19,7 @@ async function resolveFixedPlayers(tx, seasonId, captainPlayerId, iconPlayerId, 
   if (ids.length === 0) return { captainPlayerId: null, captainName: null, iconPlayerId: null, iconName: null };
 
   const results = await tx.auctionResult.findMany({
-    where: { seasonId, playerId: { in: ids }, status: { in: ["UNSOLD_POOL", "UNSOLD"] } },
+    where: { seasonId, playerId: { in: ids }, status: "UNSOLD_POOL" },
     select: { playerId: true, player: { select: { name: true } } },
   });
   if (results.length !== ids.length) {

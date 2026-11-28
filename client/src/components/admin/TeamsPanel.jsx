@@ -16,6 +16,10 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [] }) {
   const [busy, setBusy] = useState(false);
   const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
   const budget = Number(form.totalPoints) - Number(form.fixedPoints);
+  const poolPlayers = players.filter((p) =>
+    p.status === "UNSOLD_POOL" &&
+    (!p.fixedForTeam || p.id === form.captainPlayerId || p.id === form.iconPlayerId)
+  );
 
   async function submit(event) {
     event.preventDefault();
@@ -39,17 +43,22 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [] }) {
       <div>
         <label className="label">Captain (fixed, not auctioned)</label>
         <select className="input" value={form.captainPlayerId} onChange={set("captainPlayerId")}>
-          <option value="">Select player from pool</option>
-          {players.filter((p) => p.status !== "SOLD" && p.status !== "IN_AUCTION" && p.id !== form.iconPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <option value="">Select captain from player pool</option>
+          {poolPlayers.filter((p) => p.id !== form.iconPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
       <div>
         <label className="label">Icon player (fixed, not auctioned)</label>
         <select className="input" value={form.iconPlayerId} onChange={set("iconPlayerId")}>
-          <option value="">Select player from pool</option>
-          {players.filter((p) => p.status !== "SOLD" && p.status !== "IN_AUCTION" && p.id !== form.captainPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <option value="">Select icon from player pool</option>
+          {poolPlayers.filter((p) => p.id !== form.captainPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
+      {poolPlayers.length === 0 && (
+        <p className="text-sm text-amber-300 lg:col-span-4">
+          No players are available in this season's pool. Add or import players in the Player pool tab first.
+        </p>
+      )}
       <div><label className="label">Total points</label><input type="number" min="1" className="input" value={form.totalPoints} onChange={set("totalPoints")} /></div>
       <div><label className="label">Captain + icon cost</label><input type="number" min="0" className="input" value={form.fixedPoints} onChange={set("fixedPoints")} /></div>
       <div><label className="label">Squad size (with captain + icon)</label><input type="number" min="3" max="40" className="input" value={form.squadSize} onChange={set("squadSize")} /></div>
