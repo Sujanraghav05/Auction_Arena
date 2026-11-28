@@ -56,9 +56,6 @@ export default function Home() {
           <img src={LEAGUE.logo} alt={LEAGUE.short} className="mx-auto h-28 w-auto drop-shadow-xl sm:h-40" />
           <div className="text-center md:text-left">
             <h1 className="font-poster text-2xl uppercase leading-tight text-white sm:text-4xl">{LEAGUE.name}</h1>
-            <div className="ribbon-gold mt-3 inline-block px-12 py-1">
-              <span className="font-poster text-3xl uppercase sm:text-4xl">{points?.season?.name || "Season"}</span>
-            </div>
             <div className="ribbon-red mx-auto mt-3 flex max-w-md items-center justify-center gap-3 px-6 py-1 md:mx-0">
               <Star />
               <span className="font-poster text-2xl uppercase">{LEAGUE.tagline}</span>
