@@ -2,6 +2,38 @@ import { useState } from "react";
 import api, { errorText } from "../../api.js";
 import { fmt } from "../../lib/format.js";
 
+function PlayerPicker({ label, searchLabel, placeholder, search, onSearch, value, onChange, players }) {
+  const query = search.trim().toLowerCase();
+  const matches = players.filter((player) =>
+    player.id === value || player.name.toLowerCase().includes(query)
+  );
+
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <input
+        type="search"
+        className="input mb-2"
+        aria-label={searchLabel}
+        placeholder="Type to search players..."
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      <select
+        className="input h-auto min-h-0"
+        size={5}
+        value={value}
+        onChange={onChange}
+        aria-label={label}
+      >
+        <option value="">{placeholder}</option>
+        {matches.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
+        {matches.length === 0 && <option disabled>No players match your search</option>}
+      </select>
+    </div>
+  );
+}
+
 function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assignedPlayerIds = [] }) {
   const [form, setForm] = useState({
     name: initial?.name || "",
@@ -14,6 +46,8 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assi
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captainSearch, setCaptainSearch] = useState("");
+  const [iconSearch, setIconSearch] = useState("");
   const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
   const budget = Number(form.totalPoints) - Number(form.fixedPoints);
   const assignedIds = new Set(assignedPlayerIds);
@@ -42,20 +76,26 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assi
       <div className="lg:col-span-2"><label className="label">Team name</label><input required className="input" value={form.name} onChange={set("name")} /></div>
       <div><label className="label">Short name</label><input required maxLength={6} className="input" value={form.shortName} onChange={set("shortName")} /></div>
       <div />
-      <div>
-        <label className="label">Captain (fixed, not auctioned)</label>
-        <select className="input" value={form.captainPlayerId} onChange={set("captainPlayerId")}>
-          <option value="">Select captain from player pool</option>
-          {poolPlayers.filter((p) => p.id !== form.iconPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="label">Icon player (fixed, not auctioned)</label>
-        <select className="input" value={form.iconPlayerId} onChange={set("iconPlayerId")}>
-          <option value="">Select icon from player pool</option>
-          {poolPlayers.filter((p) => p.id !== form.captainPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </div>
+      <PlayerPicker
+        label="Captain (fixed, not auctioned)"
+        searchLabel="Search captain players"
+        placeholder="Select captain from player pool"
+        search={captainSearch}
+        onSearch={setCaptainSearch}
+        value={form.captainPlayerId}
+        onChange={set("captainPlayerId")}
+        players={poolPlayers.filter((p) => p.id !== form.iconPlayerId)}
+      />
+      <PlayerPicker
+        label="Icon player (fixed, not auctioned)"
+        searchLabel="Search icon players"
+        placeholder="Select icon from player pool"
+        search={iconSearch}
+        onSearch={setIconSearch}
+        value={form.iconPlayerId}
+        onChange={set("iconPlayerId")}
+        players={poolPlayers.filter((p) => p.id !== form.captainPlayerId)}
+      />
       {poolPlayers.length === 0 && (
         <p className="text-sm text-amber-300 lg:col-span-4">
           No players are available in this season's pool. Add or import players in the Player pool tab first.
