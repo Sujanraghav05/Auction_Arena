@@ -10,51 +10,65 @@ function PlayerPicker({ label, placeholder, value, onChange, players }) {
   const matches = players.filter((player) => player.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <label className="label">{label}</label>
-      <input
-        type="text"
-        role="combobox"
-        aria-label={label}
-        aria-autocomplete="list"
+      <button
+        type="button"
+        className="input flex items-center justify-between gap-2 text-left"
+        aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        autoComplete="off"
-        className="input"
-        placeholder={placeholder}
-        value={open ? query : selected?.name || ""}
-        onFocus={() => {
+        onClick={() => {
           setQuery("");
-          setOpen(true);
+          setOpen((current) => !current);
         }}
-        onBlur={() => setOpen(false)}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setOpen(true);
-        }}
-      />
+      >
+        <span className={selected ? "text-white" : "text-white/50"}>{selected?.name || placeholder}</span>
+        <span aria-hidden="true" className="text-white/60">▾</span>
+      </button>
       {open && (
-        <ul id={listId} role="listbox" className="absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-white/20 bg-[#050f3f] p-1 shadow-xl">
-          {matches.map((player) => (
-            <li key={player.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={player.id === value}
-                className="w-full rounded px-3 py-2 text-left text-sm text-white hover:bg-kpl-gold/20"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  onChange(player.id);
-                  setQuery("");
-                  setOpen(false);
-                }}
-              >
-                {player.name}
-              </button>
-            </li>
-          ))}
-          {matches.length === 0 && <li className="px-3 py-2 text-sm text-white/60">No matching players</li>}
-        </ul>
+        <div className="absolute z-20 mt-1 w-full rounded-lg border border-white/20 bg-[#050f3f] p-2 shadow-xl">
+          <input
+            type="search"
+            autoFocus
+            autoComplete="off"
+            className="input mb-2"
+            aria-label={`Search ${label.toLowerCase()}`}
+            aria-controls={listId}
+            placeholder="Type to search..."
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setOpen(false);
+            }}
+          />
+          <ul id={listId} role="listbox" className="max-h-40 overflow-y-auto">
+            {matches.map((player) => (
+              <li key={player.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={player.id === value}
+                  className="w-full rounded px-3 py-2 text-left text-sm text-white hover:bg-kpl-gold/20"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    onChange(player.id);
+                    setQuery("");
+                    setOpen(false);
+                  }}
+                >
+                  {player.name}
+                </button>
+              </li>
+            ))}
+            {matches.length === 0 && <li className="px-3 py-2 text-sm text-white/60">No matching players</li>}
+          </ul>
+        </div>
       )}
     </div>
   );
