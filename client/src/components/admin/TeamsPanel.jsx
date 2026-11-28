@@ -1,35 +1,61 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import api, { errorText } from "../../api.js";
 import { fmt } from "../../lib/format.js";
 
-function PlayerPicker({ label, searchLabel, placeholder, search, onSearch, value, onChange, players }) {
-  const query = search.trim().toLowerCase();
-  const matches = players.filter((player) =>
-    player.id === value || player.name.toLowerCase().includes(query)
-  );
+function PlayerPicker({ label, placeholder, value, onChange, players }) {
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selected = players.find((player) => player.id === value);
+  const matches = players.filter((player) => player.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <div>
+    <div className="relative">
       <label className="label">{label}</label>
       <input
-        type="search"
-        className="input mb-2"
-        aria-label={searchLabel}
-        placeholder="Type to search players..."
-        value={search}
-        onChange={(event) => onSearch(event.target.value)}
-      />
-      <select
-        className="input h-auto min-h-0"
-        size={5}
-        value={value}
-        onChange={onChange}
+        type="text"
+        role="combobox"
         aria-label={label}
-      >
-        <option value="">{placeholder}</option>
-        {matches.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
-        {matches.length === 0 && <option disabled>No players match your search</option>}
-      </select>
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        autoComplete="off"
+        className="input"
+        placeholder={placeholder}
+        value={open ? query : selected?.name || ""}
+        onFocus={() => {
+          setQuery("");
+          setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setOpen(true);
+        }}
+      />
+      {open && (
+        <ul id={listId} role="listbox" className="absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-white/20 bg-[#050f3f] p-1 shadow-xl">
+          {matches.map((player) => (
+            <li key={player.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={player.id === value}
+                className="w-full rounded px-3 py-2 text-left text-sm text-white hover:bg-kpl-gold/20"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(player.id);
+                  setQuery("");
+                  setOpen(false);
+                }}
+              >
+                {player.name}
+              </button>
+            </li>
+          ))}
+          {matches.length === 0 && <li className="px-3 py-2 text-sm text-white/60">No matching players</li>}
+        </ul>
+      )}
     </div>
   );
 }
@@ -46,8 +72,6 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assi
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [captainSearch, setCaptainSearch] = useState("");
-  const [iconSearch, setIconSearch] = useState("");
   const set = (field) => (event) => setForm({ ...form, [field]: event.target.value });
   const budget = Number(form.totalPoints) - Number(form.fixedPoints);
   const assignedIds = new Set(assignedPlayerIds);
@@ -78,22 +102,16 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assi
       <div />
       <PlayerPicker
         label="Captain (fixed, not auctioned)"
-        searchLabel="Search captain players"
         placeholder="Select captain from player pool"
-        search={captainSearch}
-        onSearch={setCaptainSearch}
         value={form.captainPlayerId}
-        onChange={set("captainPlayerId")}
+        onChange={(value) => setForm({ ...form, captainPlayerId: value })}
         players={poolPlayers.filter((p) => p.id !== form.iconPlayerId)}
       />
       <PlayerPicker
         label="Icon player (fixed, not auctioned)"
-        searchLabel="Search icon players"
         placeholder="Select icon from player pool"
-        search={iconSearch}
-        onSearch={setIconSearch}
         value={form.iconPlayerId}
-        onChange={set("iconPlayerId")}
+        onChange={(value) => setForm({ ...form, iconPlayerId: value })}
         players={poolPlayers.filter((p) => p.id !== form.captainPlayerId)}
       />
       {poolPlayers.length === 0 && (
