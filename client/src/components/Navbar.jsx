@@ -16,9 +16,7 @@ export default function Navbar() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
         <Link to="/" onClick={close} className="flex items-center gap-2">
           <img src={LEAGUE.logo} alt="" className="h-9 w-auto" />
-          <span className="hidden font-poster text-lg leading-none text-white sm:block">
-            {LEAGUE.short} <span className="text-kpl-gold">{LEAGUE.season.toUpperCase()}</span>
-          </span>
+          <span className="hidden font-poster text-lg leading-none text-white sm:block">{LEAGUE.short}</span>
         </Link>
 
         <button

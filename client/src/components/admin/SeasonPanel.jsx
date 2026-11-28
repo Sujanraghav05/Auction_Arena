@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api, { errorText } from "../../api.js";
 
 export default function SeasonPanel({ seasons, seasonId, onSelect, auctionLive, socket, reload, notify }) {
   const [name, setName] = useState("");
+  const [rename, setRename] = useState("");
   const selected = seasons.find((s) => s.id === seasonId);
+
+  useEffect(() => {
+    setRename(selected?.name || "");
+  }, [selected?.id, selected?.name]);
 
   async function create(event) {
     event.preventDefault();
@@ -24,6 +29,17 @@ export default function SeasonPanel({ seasons, seasonId, onSelect, auctionLive, 
       await reload(season.id);
     } catch (error) {
       notify({ type: "error", text: errorText(error, "Could not activate the season") });
+    }
+  }
+
+  async function updateName(event) {
+    event.preventDefault();
+    try {
+      const { data } = await api.patch(`/api/teams/seasons/${seasonId}`, { name: rename });
+      notify({ type: "ok", text: `Season name changed to ${data.name}.` });
+      await reload(seasonId);
+    } catch (error) {
+      notify({ type: "error", text: errorText(error, "Could not rename the season") });
     }
   }
 
@@ -63,7 +79,7 @@ export default function SeasonPanel({ seasons, seasonId, onSelect, auctionLive, 
           {seasons.length === 0 && <li className="py-2 text-white/60">No seasons yet. Create the first one below.</li>}
         </ul>
         <form onSubmit={create} className="flex gap-2">
-          <input required className="input" placeholder="e.g. KPL Season 3" value={name} onChange={(e) => setName(e.target.value)} />
+          <input required className="input" placeholder="e.g. KPL Season 4" value={name} onChange={(e) => setName(e.target.value)} />
           <button className="btn btn-gold whitespace-nowrap">Create season</button>
         </form>
       </div>
@@ -71,6 +87,17 @@ export default function SeasonPanel({ seasons, seasonId, onSelect, auctionLive, 
       {selected && (
         <div className="panel space-y-3 p-4">
           <h3 className="font-poster text-xl uppercase text-kpl-gold">{selected.name}</h3>
+          <form onSubmit={updateName} className="flex flex-wrap gap-2">
+            <input
+              required
+              className="input min-w-48 flex-1"
+              aria-label="Season name"
+              placeholder="Season name"
+              value={rename}
+              onChange={(event) => setRename(event.target.value)}
+            />
+            <button className="btn btn-gold whitespace-nowrap">Update season name</button>
+          </form>
           <div className="flex flex-wrap gap-2">
             <button onClick={addExistingPlayers} className="btn btn-ghost">Add all existing players to this season</button>
             <button onClick={reset} disabled={auctionLive || !socket} className="btn btn-red">Reset this season's auction</button>

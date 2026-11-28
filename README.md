@@ -1,4 +1,4 @@
-# KPL Auction: Kodambakkam Premier League, Season 3
+# KPL Auction: Kodambakkam Premier League
 
 Live player auction website: players with profile cards, live bidding, a public points table,
 sponsors, and an admin panel. Built from the AuctionArena project.
@@ -9,7 +9,7 @@ sponsors, and an admin panel. Built from the AuctionArena project.
 
 | You asked for | Where it is |
 |---|---|
-| Home page like the poster | `/` (KPL header, Season 3, Drugs Free Society, live player card, sponsors) |
+| Home page like the poster | `/` (KPL header, active season name, Drugs Free Society, live player card, sponsors) |
 | Player profile like the poster | `/players/:id` (photo, Name, Proficiency, Category, Base Price, auction rate history) |
 | Only category, proficiency, name, image, base price (default 500) | No matches / runs / average anywhere |
 | No timer, but an End Auction button | Admin → Live auction → **End Auction** (also shown on the Live Auction page for the admin) |
@@ -34,7 +34,7 @@ sponsors, and an admin panel. Built from the AuctionArena project.
 
 ## First-time setup (about 10 minutes)
 
-1. Log in as admin → **Admin → Seasons** → create `KPL Season 3` → **Make active**.
+1. Log in as admin → **Admin → Seasons** → create or rename a season → **Make active**.
 2. **Teams** tab → add the 8 teams (name, short name, captain, icon). Defaults are 50,000 total, 20,000 for captain + icon, squad of 11.
 3. **Player pool** tab → import the Google Form players (below) or add them one by one.
 4. Every captain registers on the site. Then **Users** tab → set them to *Team captain* and pick their team.

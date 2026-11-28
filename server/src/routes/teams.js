@@ -48,6 +48,21 @@ router.post("/seasons", ...admin, async (req, res) => {
   res.status(201).json(season);
 });
 
+router.patch("/seasons/:id", ...admin, async (req, res) => {
+  const name = String(req.body.name || "").trim();
+  if (!name) return res.status(400).json({ error: "Season name is required" });
+  try {
+    const season = await prisma.season.update({
+      where: { id: req.params.id },
+      data: { name },
+    });
+    res.json(season);
+  } catch (error) {
+    if (error.code === "P2025") return res.status(404).json({ error: "Season not found" });
+    sendError(res, error, "Could not update the season");
+  }
+});
+
 // Mark one season active, deactivate the rest (only one live auction season at a time)
 router.post("/seasons/:id/activate", ...admin, async (req, res) => {
   const season = await prisma.$transaction(async (tx) => {

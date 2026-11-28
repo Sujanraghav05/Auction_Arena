@@ -3,7 +3,6 @@
 export const LEAGUE = {
   name: "Kodambakkam Premier League",
   short: "KPL",
-  season: "Season 3",
   tagline: "Drugs Free Society",
   logo: "/brand/kpl-logo.png",
 };
