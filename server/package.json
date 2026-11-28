@@ -5,7 +5,7 @@
   "main": "src/index.js",
   "scripts": {
     "dev": "nodemon src/index.js",
-    "start": "node server/index.js",
+    "start": "node src/index.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "dotenv -e ../.env.local -- prisma db push",
     "prisma:migrate": "prisma migrate deploy",
