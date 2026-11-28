@@ -6,6 +6,51 @@ import { FIXED_SLOTS, MIN_PLAYER_PRICE } from "../lib/constants.js";
 const router = Router();
 const admin = [requireAuth, requireRole("ADMIN")];
 
+async function resolveFixedPlayers(tx, seasonId, captainPlayerId, iconPlayerId, excludeTeamId = null) {
+  const captainId = String(captainPlayerId || "").trim() || null;
+  const iconId = String(iconPlayerId || "").trim() || null;
+  if (captainId && iconId && captainId === iconId) {
+    const error = new Error("Captain and icon player must be different players");
+    error.isValidation = true;
+    throw error;
+  }
+
+  const ids = [captainId, iconId].filter(Boolean);
+  if (ids.length === 0) return { captainPlayerId: null, captainName: null, iconPlayerId: null, iconName: null };
+
+  const results = await tx.auctionResult.findMany({
+    where: { seasonId, playerId: { in: ids }, status: { in: ["UNSOLD_POOL", "UNSOLD"] } },
+    select: { playerId: true, player: { select: { name: true } } },
+  });
+  if (results.length !== ids.length) {
+    const error = new Error("Select captain and icon players from the current season pool");
+    error.isValidation = true;
+    throw error;
+  }
+
+  const conflicting = await tx.team.findMany({
+    where: {
+      seasonId,
+      ...(excludeTeamId ? { id: { not: excludeTeamId } } : {}),
+      OR: ids.map((id) => ({ OR: [{ captainPlayerId: id }, { iconPlayerId: id }] })),
+    },
+    select: { id: true },
+  });
+  if (conflicting.length) {
+    const error = new Error("A captain or icon player can only be assigned to one team");
+    error.isValidation = true;
+    throw error;
+  }
+
+  const names = Object.fromEntries(results.map((result) => [result.playerId, result.player.name]));
+  return {
+    captainPlayerId: captainId,
+    captainName: captainId ? names[captainId] : null,
+    iconPlayerId: iconId,
+    iconName: iconId ? names[iconId] : null,
+  };
+}
+
 function wholeNumber(value, label, { min = 0, max = 10_000_000 } = {}) {
   const n = Number(value);
   if (!Number.isSafeInteger(n) || n < min || n > max) {
@@ -95,6 +140,22 @@ router.get("/points", async (req, res) => {
       }),
       prisma.auctionResult.groupBy({ by: ["status"], where: { seasonId: season.id }, _count: { _all: true } }),
     ]);
+    const fixedIds = teams.flatMap((team) => [team.captainPlayerId, team.iconPlayerId].filter(Boolean));
+    const fixedCount = fixedIds.length
+      ? await prisma.auctionResult.count({
+          where: { seasonId: season.id, playerId: { in: fixedIds }, status: { in: ["UNSOLD_POOL", "UNSOLD"] } },
+        })
+      : 0;
+    const fixedPoolCount = fixedIds.length
+      ? await prisma.auctionResult.count({
+          where: { seasonId: season.id, playerId: { in: fixedIds }, status: "UNSOLD_POOL" },
+        })
+      : 0;
+    const fixedUnsoldCount = fixedIds.length
+      ? await prisma.auctionResult.count({
+          where: { seasonId: season.id, playerId: { in: fixedIds }, status: "UNSOLD" },
+        })
+      : 0;
 
     const squads = new Map();
     for (const row of sold) {
@@ -112,6 +173,8 @@ router.get("/points", async (req, res) => {
         shortName: team.shortName,
         captainName: team.captainName,
         iconName: team.iconName,
+        captainPlayerId: team.captainPlayerId,
+        iconPlayerId: team.iconPlayerId,
         totalPoints: team.totalPoints,
         fixedPoints: team.fixedPoints,
         auctionBudget: team.budget,
@@ -133,10 +196,10 @@ router.get("/points", async (req, res) => {
       season: { id: season.id, name: season.name, isActive: season.isActive },
       teams: rows,
       summary: {
-        totalPlayers: counts.reduce((sum, c) => sum + c._count._all, 0),
+        totalPlayers: counts.reduce((sum, c) => sum + c._count._all, 0) - fixedCount,
         sold: byStatus.SOLD || 0,
-        unsold: byStatus.UNSOLD || 0,
-        inPool: byStatus.UNSOLD_POOL || 0,
+        unsold: Math.max(0, (byStatus.UNSOLD || 0) - fixedUnsoldCount),
+        inPool: Math.max(0, (byStatus.UNSOLD_POOL || 0) - fixedPoolCount),
         live: byStatus.IN_AUCTION || 0,
       },
     });
@@ -177,16 +240,18 @@ router.post("/", ...admin, async (req, res) => {
     if (!season) return res.status(404).json({ error: "Season not found" });
 
     const rules = readPointsRules(req.body);
-    const team = await prisma.team.create({
-      data: {
-        name,
-        shortName,
-        seasonId,
-        captainName: String(req.body.captainName || "").trim() || null,
-        iconName: String(req.body.iconName || "").trim() || null,
-        ...rules,
-        purseLeft: rules.budget,
-      },
+    const team = await prisma.$transaction(async (tx) => {
+      const fixed = await resolveFixedPlayers(tx, seasonId, req.body.captainPlayerId, req.body.iconPlayerId);
+      return tx.team.create({
+        data: {
+          name,
+          shortName,
+          seasonId,
+          ...fixed,
+          ...rules,
+          purseLeft: rules.budget,
+        },
+      });
     });
     res.status(201).json(team);
   } catch (error) {
@@ -203,8 +268,16 @@ router.put("/:id", ...admin, async (req, res) => {
       const data = {};
       if (req.body.name !== undefined) data.name = String(req.body.name).trim() || team.name;
       if (req.body.shortName !== undefined) data.shortName = String(req.body.shortName).trim() || team.shortName;
-      if (req.body.captainName !== undefined) data.captainName = String(req.body.captainName).trim() || null;
-      if (req.body.iconName !== undefined) data.iconName = String(req.body.iconName).trim() || null;
+      if (req.body.captainPlayerId !== undefined || req.body.iconPlayerId !== undefined) {
+        const fixed = await resolveFixedPlayers(
+          tx,
+          team.seasonId,
+          req.body.captainPlayerId !== undefined ? req.body.captainPlayerId : team.captainPlayerId,
+          req.body.iconPlayerId !== undefined ? req.body.iconPlayerId : team.iconPlayerId,
+          team.id
+        );
+        Object.assign(data, fixed);
+      }
 
       const rules = readPointsRules(req.body, team);
       const spent = team.budget - team.purseLeft;

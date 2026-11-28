@@ -2,12 +2,12 @@ import { useState } from "react";
 import api, { errorText } from "../../api.js";
 import { fmt } from "../../lib/format.js";
 
-function TeamForm({ initial, submitLabel, onSubmit, onCancel }) {
+function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [] }) {
   const [form, setForm] = useState({
     name: initial?.name || "",
     shortName: initial?.shortName || "",
-    captainName: initial?.captainName || "",
-    iconName: initial?.iconName || "",
+    captainPlayerId: initial?.captainPlayerId || "",
+    iconPlayerId: initial?.iconPlayerId || "",
     totalPoints: initial?.totalPoints ?? 50000,
     fixedPoints: initial?.fixedPoints ?? 20000,
     squadSize: initial?.squadSize ?? 11,
@@ -22,8 +22,8 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel }) {
     setError("");
     setBusy(true);
     try {
-      await onSubmit({ ...form, totalPoints: Number(form.totalPoints), fixedPoints: Number(form.fixedPoints), squadSize: Number(form.squadSize) });
-      if (!initial) setForm({ ...form, name: "", shortName: "", captainName: "", iconName: "" });
+      await onSubmit({ ...form, captainName: players.find((p) => p.id === form.captainPlayerId)?.name || "", iconName: players.find((p) => p.id === form.iconPlayerId)?.name || "", totalPoints: Number(form.totalPoints), fixedPoints: Number(form.fixedPoints), squadSize: Number(form.squadSize) });
+      if (!initial) setForm({ ...form, name: "", shortName: "", captainPlayerId: "", iconPlayerId: "" });
     } catch (requestError) {
       setError(errorText(requestError, "Could not save the team"));
     } finally {
@@ -36,8 +36,20 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel }) {
       <div className="lg:col-span-2"><label className="label">Team name</label><input required className="input" value={form.name} onChange={set("name")} /></div>
       <div><label className="label">Short name</label><input required maxLength={6} className="input" value={form.shortName} onChange={set("shortName")} /></div>
       <div />
-      <div><label className="label">Captain</label><input className="input" value={form.captainName} onChange={set("captainName")} /></div>
-      <div><label className="label">Icon player</label><input className="input" value={form.iconName} onChange={set("iconName")} /></div>
+      <div>
+        <label className="label">Captain (fixed, not auctioned)</label>
+        <select className="input" value={form.captainPlayerId} onChange={set("captainPlayerId")}>
+          <option value="">Select player from pool</option>
+          {players.filter((p) => p.status !== "SOLD" && p.status !== "IN_AUCTION" && p.id !== form.iconPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="label">Icon player (fixed, not auctioned)</label>
+        <select className="input" value={form.iconPlayerId} onChange={set("iconPlayerId")}>
+          <option value="">Select player from pool</option>
+          {players.filter((p) => p.status !== "SOLD" && p.status !== "IN_AUCTION" && p.id !== form.captainPlayerId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
       <div><label className="label">Total points</label><input type="number" min="1" className="input" value={form.totalPoints} onChange={set("totalPoints")} /></div>
       <div><label className="label">Captain + icon cost</label><input type="number" min="0" className="input" value={form.fixedPoints} onChange={set("fixedPoints")} /></div>
       <div><label className="label">Squad size (with captain + icon)</label><input type="number" min="3" max="40" className="input" value={form.squadSize} onChange={set("squadSize")} /></div>
@@ -53,7 +65,7 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel }) {
   );
 }
 
-export default function TeamsPanel({ seasonId, teams, reload, notify }) {
+export default function TeamsPanel({ seasonId, teams, players = [], reload, notify }) {
   const [editingId, setEditingId] = useState(null);
 
   async function remove(team) {
@@ -73,6 +85,7 @@ export default function TeamsPanel({ seasonId, teams, reload, notify }) {
         <h3 className="mb-3 font-poster text-xl uppercase text-kpl-gold">Add a team</h3>
         <TeamForm
           submitLabel="Add team"
+          players={players}
           onSubmit={async (payload) => {
             await api.post("/api/teams", { ...payload, seasonId });
             notify({ type: "ok", text: `${payload.name} was added.` });
@@ -91,6 +104,7 @@ export default function TeamsPanel({ seasonId, teams, reload, notify }) {
                 <TeamForm
                   initial={team}
                   submitLabel="Save changes"
+                  players={players}
                   onCancel={() => setEditingId(null)}
                   onSubmit={async (payload) => {
                     await api.put(`/api/teams/${team.id}`, payload);

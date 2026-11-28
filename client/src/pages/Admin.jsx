@@ -39,7 +39,7 @@ export default function Admin() {
     try {
       const [pointsResponse, playersResponse] = await Promise.all([
         api.get(`/api/teams/points?seasonId=${seasonId}`),
-        api.get(`/api/players?seasonId=${seasonId}`),
+        api.get(`/api/players?seasonId=${seasonId}&includeFixed=1`),
       ]);
       setPoints(pointsResponse.data);
       setPlayers(playersResponse.data);
@@ -93,7 +93,7 @@ export default function Admin() {
   const teams = points?.teams || [];
   const auctionLive = state?.status === "live";
   const pool = useMemo(
-    () => players.filter((p) => p.status === "UNSOLD_POOL" || p.status === "UNSOLD").sort((a, b) => (a.status === b.status ? 0 : a.status === "UNSOLD_POOL" ? -1 : 1)),
+    () => players.filter((p) => !p.fixedForTeam && (p.status === "UNSOLD_POOL" || p.status === "UNSOLD")).sort((a, b) => (a.status === b.status ? 0 : a.status === "UNSOLD_POOL" ? -1 : 1)),
     [players]
   );
 
@@ -180,7 +180,7 @@ export default function Admin() {
       {tab === "players" && selected && (
         <PlayersPanel seasonId={seasonId} players={players} auctionLive={auctionLive} seasonActive={selected.isActive} onStart={startAuction} reload={loadSeasonData} notify={notify} />
       )}
-      {tab === "teams" && selected && <TeamsPanel seasonId={seasonId} teams={teams} reload={loadSeasonData} notify={notify} />}
+      {tab === "teams" && selected && <TeamsPanel seasonId={seasonId} teams={teams} players={players} reload={loadSeasonData} notify={notify} />}
       {tab === "users" && <UsersPanel teams={teams} notify={notify} />}
       {tab === "season" && (
         <SeasonPanel seasons={seasons} seasonId={seasonId} onSelect={setSeasonId} auctionLive={auctionLive} socket={socket} reload={reload} notify={notify} />

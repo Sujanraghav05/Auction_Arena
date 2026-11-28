@@ -110,7 +110,10 @@ export default function PlayersPanel({ seasonId, players, auctionLive, seasonAct
                   </div>
                   <StatusBadge status={player.status} />
                   <div className="flex gap-1.5">
-                    {player.status !== "SOLD" && player.status !== "IN_AUCTION" && (
+                    {player.fixedForTeam && (
+                      <span className="btn btn-ghost !cursor-default !py-1">Fixed captain/icon</span>
+                    )}
+                    {!player.fixedForTeam && player.status !== "SOLD" && player.status !== "IN_AUCTION" && (
                       <button
                         onClick={() => onStart(player.id)}
                         disabled={auctionLive || !seasonActive}

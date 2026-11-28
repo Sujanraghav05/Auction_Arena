@@ -19,8 +19,15 @@ const admin = [requireAuth, requireRole("ADMIN")];
 // Public: list players. With ?seasonId the status/sale info is that season's (the auction pool).
 router.get("/", async (req, res) => {
   try {
-    const { status, seasonId } = req.query;
+    const { status, seasonId, includeFixed } = req.query;
     if (seasonId) {
+      const teams = await prisma.team.findMany({
+        where: { seasonId },
+        select: { captainPlayerId: true, iconPlayerId: true },
+      });
+      const fixedIds = new Set(
+        teams.flatMap((team) => [team.captainPlayerId, team.iconPlayerId].filter(Boolean))
+      );
       const results = await prisma.auctionResult.findMany({
         where: { seasonId, ...(status ? { status } : {}) },
         select: {
@@ -31,11 +38,13 @@ router.get("/", async (req, res) => {
         },
         orderBy: { player: { name: "asc" } },
       });
-      return res.json(results.map(({ player, status: seasonStatus, soldPrice, team }) => ({
+      const visible = includeFixed === "1" ? results : results.filter(({ player }) => !fixedIds.has(player.id));
+      return res.json(visible.map(({ player, status: seasonStatus, soldPrice, team }) => ({
         ...toPublicPlayer(player),
         status: seasonStatus,
         soldPrice,
         team,
+        fixedForTeam: fixedIds.has(player.id),
       })));
     }
     const players = await prisma.player.findMany({

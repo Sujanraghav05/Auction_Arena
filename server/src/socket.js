@@ -153,6 +153,13 @@ async function startPlayer(playerId, seasonId) {
     include: { player: { select: PLAYER_LIST_SELECT } },
   });
   if (!result) throw new AuctionActionError("This player is not in the selected season's pool");
+  const fixedTeam = await prisma.team.findFirst({
+    where: {
+      seasonId,
+      OR: [{ captainPlayerId: playerId }, { iconPlayerId: playerId }],
+    },
+  });
+  if (fixedTeam) throw new AuctionActionError("This player is assigned as captain or icon and is not auctioned");
   if (result.status === "SOLD") throw new AuctionActionError("This player has already been sold this season");
 
   await prisma.$transaction([

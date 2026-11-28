@@ -52,6 +52,8 @@ model Team {
   logoUrl     String?
   captainName String?
   iconName    String?
+  captainPlayerId String?
+  iconPlayerId    String?
   totalPoints Int             @default(50000)
   fixedPoints Int             @default(20000)
   squadSize   Int             @default(11) // captain + icon + auctioned players
