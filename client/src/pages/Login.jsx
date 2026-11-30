@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 export default function Login() {
   const { loginWithCredentials, register } = useAuth();
   const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ email: "", password: "", name: "" });
+  const [form, setForm] = useState({ email: "", password: "", confirmPassword: "", name: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
@@ -14,6 +14,10 @@ export default function Login() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    if (mode === "register" && form.password !== form.confirmPassword) {
+      setError("Passwords do not match");
+      return;
+    }
     setBusy(true);
     try {
       if (mode === "login") await loginWithCredentials(form.email, form.password);
@@ -36,10 +40,11 @@ export default function Login() {
           {mode === "register" && <input required placeholder="Your name" className="input" value={form.name} onChange={set("name")} autoComplete="name" />}
           <input required placeholder="Email" type="email" className="input" value={form.email} onChange={set("email")} autoComplete="email" />
           <input required placeholder="Password (6+ characters)" type="password" className="input" value={form.password} onChange={set("password")} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+          {mode === "register" && <input required placeholder="Confirm password" type="password" className="input" value={form.confirmPassword} onChange={set("confirmPassword")} autoComplete="new-password" />}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           <button disabled={busy} className="btn btn-gold">{busy ? "Please wait..." : mode === "login" ? "Login" : "Register"}</button>
         </form>
-        <button type="button" className="mt-3 text-sm text-white/70 underline" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>
+        <button type="button" className="mt-3 text-sm text-white/70 underline" onClick={() => { setMode(mode === "login" ? "register" : "login"); setForm({ ...form, confirmPassword: "" }); setError(""); }}>
           {mode === "login" ? "Need an account? Register" : "Have an account? Login"}
         </button>
         <p className="mt-4 text-xs text-white/50">

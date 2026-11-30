@@ -11,9 +11,16 @@ router.post("/register", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
+    const confirmPassword = String(req.body.confirmPassword || "");
     const name = String(req.body.name || "").trim();
     if (!email || !password || !name) {
       return res.status(400).json({ error: "Name, email and password are required" });
+    }
+    if (!confirmPassword) {
+      return res.status(400).json({ error: "Confirm password is required" });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: "Passwords do not match" });
     }
     if (password.length < 6) {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
