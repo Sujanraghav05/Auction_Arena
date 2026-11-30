@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { errorText } from "../api.js";
+import { API_URL, errorText } from "../api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Login() {
@@ -10,6 +10,14 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const googleError = new URLSearchParams(window.location.search).get("google_error");
+    if (googleError) {
+      setError(googleError);
+      window.history.replaceState(null, "", "/login");
+    }
+  }, []);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -43,6 +51,9 @@ export default function Login() {
           {mode === "register" && <input required placeholder="Confirm password" type="password" className="input" value={form.confirmPassword} onChange={set("confirmPassword")} autoComplete="new-password" />}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           <button disabled={busy} className="btn btn-gold">{busy ? "Please wait..." : mode === "login" ? "Login" : "Register"}</button>
+          <button type="button" className="btn border border-white/20 bg-white text-black" onClick={() => { window.location.href = `${API_URL}/api/auth/google`; }}>
+            Continue with Google
+          </button>
         </form>
         <button type="button" className="mt-3 text-sm text-white/70 underline" onClick={() => { setMode(mode === "login" ? "register" : "login"); setForm({ ...form, confirmPassword: "" }); setError(""); }}>
           {mode === "login" ? "Need an account? Register" : "Have an account? Login"}

@@ -16,6 +16,28 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [loading, setLoading] = useState(Boolean(localStorage.getItem("token")));
 
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const googleToken = hash.get("google_token");
+    const googleUser = hash.get("google_user");
+    const googleError = hash.get("google_error");
+    if (googleError) {
+      window.history.replaceState(null, "", window.location.pathname);
+      return;
+    }
+    if (!googleToken || !googleUser) return;
+    try {
+      const savedUser = JSON.parse(googleUser);
+      localStorage.setItem("token", googleToken);
+      localStorage.setItem("user", JSON.stringify(savedUser));
+      setToken(googleToken);
+      setUser(savedUser);
+      window.history.replaceState(null, "", "/");
+    } catch {
+      window.history.replaceState(null, "", "/login");
+    }
+  }, []);
+
   // The saved login never expires, but an admin may have changed this person's role since.
   // Ask the server for the current role and team.
   useEffect(() => {
