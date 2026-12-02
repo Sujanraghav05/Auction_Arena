@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api.js";
 
 const AuthContext = createContext(null);
@@ -12,6 +13,7 @@ function readSavedUser() {
 }
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
   const [user, setUser] = useState(readSavedUser);
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [loading, setLoading] = useState(Boolean(localStorage.getItem("token")));
@@ -32,11 +34,11 @@ export function AuthProvider({ children }) {
       localStorage.setItem("user", JSON.stringify(savedUser));
       setToken(googleToken);
       setUser(savedUser);
-      window.history.replaceState(null, "", "/");
+      navigate("/", { replace: true });
     } catch {
-      window.history.replaceState(null, "", "/login");
+      navigate("/login", { replace: true });
     }
-  }, []);
+  }, [navigate]);
 
   // The saved login never expires, but an admin may have changed this person's role since.
   // Ask the server for the current role and team.
