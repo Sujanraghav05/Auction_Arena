@@ -12,8 +12,7 @@ function Row({ label, value }) {
   );
 }
 
-// The "PLAYER PROFILE" card from the poster: photo in a gold frame, name / proficiency /
-// category rows and the base price banner. `children` is shown under the base price.
+// The "PLAYER PROFILE" card from the poster, with an optional auction lot number.
 export default function PlayerCard({ player, children }) {
   return (
     <div className="panel overflow-hidden p-4 sm:p-6">
@@ -26,6 +25,7 @@ export default function PlayerCard({ player, children }) {
           <div className="ribbon-gold px-6 py-2 text-center">
             <h2 className="font-poster text-2xl uppercase sm:text-3xl">Player Profile</h2>
           </div>
+          {player.lotNumber != null && <Row label="Lot No." value={player.lotNumber} />}
           <Row label="Name" value={player.name} />
           <Row label="Proficiency" value={player.proficiency} />
           <Row label="Category" value={player.category} />

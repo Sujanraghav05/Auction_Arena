@@ -93,6 +93,7 @@ model AuctionResult {
   player    Player       @relation(fields: [playerId], references: [id])
   seasonId  String
   season    Season       @relation(fields: [seasonId], references: [id])
+  lotNumber Int?
   teamId    String?
   team      Team?        @relation(fields: [teamId], references: [id])
   soldPrice Int?         // null if unsold

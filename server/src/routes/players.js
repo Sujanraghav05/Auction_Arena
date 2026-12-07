@@ -9,6 +9,7 @@ import {
   normalizeCategory,
   normalizeProficiency,
   parseBasePrice,
+  parseLotNumber,
   parsePhotoInput,
   toPublicPlayer,
 } from "../lib/playerFields.js";
@@ -31,16 +32,18 @@ router.get("/", async (req, res) => {
       const results = await prisma.auctionResult.findMany({
         where: { seasonId, ...(status ? { status } : {}) },
         select: {
+          lotNumber: true,
           status: true,
           soldPrice: true,
           team: { select: { id: true, name: true, shortName: true } },
           player: { select: PLAYER_LIST_SELECT },
         },
-        orderBy: { player: { name: "asc" } },
+        orderBy: [{ lotNumber: "asc" }, { player: { name: "asc" } }],
       });
       const visible = includeFixed === "1" ? results : results.filter(({ player }) => !fixedIds.has(player.id));
-      return res.json(visible.map(({ player, status: seasonStatus, soldPrice, team }) => ({
+      return res.json(visible.map(({ player, lotNumber, status: seasonStatus, soldPrice, team }) => ({
         ...toPublicPlayer(player),
+        lotNumber,
         status: seasonStatus,
         soldPrice,
         team,
@@ -146,12 +149,17 @@ router.post("/bulk", ...admin, async (req, res) => {
     if (!season) return res.status(404).json({ error: "Season not found" });
 
     const known = await prisma.player.findMany({
-      select: { id: true, name: true, results: { where: { seasonId }, select: { id: true } } },
+      select: {
+        id: true,
+        name: true,
+        results: { where: { seasonId }, select: { id: true, lotNumber: true } },
+      },
     });
     const byName = new Map(known.map((p) => [p.name.toLowerCase(), p]));
 
     const newPlayers = [];
     const linkIds = [];
+    const lotNumberUpdates = [];
     const invalid = [];
     let skipped = 0;
     const seenInBatch = new Set();
@@ -163,10 +171,25 @@ router.post("/bulk", ...admin, async (req, res) => {
       if (seenInBatch.has(key)) { skipped += 1; return; }
       seenInBatch.add(key);
 
+      let lotNumber;
+      try {
+        lotNumber = parseLotNumber(row?.lotNumber);
+      } catch (error) {
+        invalid.push({ row: index + 1, name, reason: error.message });
+        return;
+      }
+
       const existing = byName.get(key);
       if (existing) {
-        if (existing.results.length) skipped += 1;
-        else linkIds.push(existing.id);
+        const existingResult = existing.results[0];
+        if (existingResult) {
+          skipped += 1;
+          if (lotNumber !== null && existingResult.lotNumber !== lotNumber) {
+            lotNumberUpdates.push({ id: existingResult.id, lotNumber });
+          }
+        } else {
+          linkIds.push({ id: existing.id, lotNumber });
+        }
         return;
       }
       try {
@@ -178,6 +201,7 @@ router.post("/bulk", ...admin, async (req, res) => {
           category: normalizeCategory(row.category),
           proficiency: normalizeProficiency(row.proficiency),
           basePrice: parseBasePrice(row.basePrice),
+          lotNumber,
           photoUrl: photo.photoUrl ?? null,
         });
       } catch (error) {
@@ -186,18 +210,31 @@ router.post("/bulk", ...admin, async (req, res) => {
     });
 
     await prisma.$transaction([
-      prisma.player.createMany({ data: newPlayers }),
+      prisma.player.createMany({ data: newPlayers.map(({ lotNumber, ...player }) => player) }),
       prisma.auctionResult.createMany({
-        data: [...newPlayers.map((p) => p.id), ...linkIds].map((playerId) => ({
+        data: [
+          ...newPlayers.map(({ id: playerId, lotNumber }) => ({ playerId, lotNumber })),
+          ...linkIds.map(({ id: playerId, lotNumber }) => ({ playerId, lotNumber })),
+        ].map(({ playerId, lotNumber }) => ({
           playerId,
           seasonId,
           status: "UNSOLD_POOL",
+          lotNumber,
         })),
         skipDuplicates: true,
       }),
+      ...lotNumberUpdates.map(({ id, lotNumber }) =>
+        prisma.auctionResult.update({ where: { id }, data: { lotNumber } })
+      ),
     ]);
 
-    res.json({ created: newPlayers.length, linked: linkIds.length, skipped, invalid });
+    res.json({
+      created: newPlayers.length,
+      linked: linkIds.length,
+      skipped,
+      lotNumbersUpdated: lotNumberUpdates.length,
+      invalid,
+    });
   } catch (error) {
     console.error("Bulk import failed:", error);
     res.status(500).json({ error: "Import failed. Nothing was saved, please try again." });

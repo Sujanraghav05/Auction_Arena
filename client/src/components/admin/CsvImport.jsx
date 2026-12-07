@@ -3,6 +3,7 @@ import api, { errorText } from "../../api.js";
 import { detectColumns, normalizeCategory, normalizeProficiency, parseSpreadsheetFile, toPhotoUrl } from "../../lib/csv.js";
 
 const FIELDS = [
+  ["lotNumber", "S.No / Lot number"],
   ["name", "Player name *"],
   ["category", "Category"],
   ["proficiency", "Proficiency"],
@@ -40,8 +41,9 @@ export default function CsvImport({ seasonId, onDone, notify }) {
   const players = useMemo(() => {
     if (!table) return [];
     const cell = (row, key) => (mapping[key] >= 0 && mapping[key] != null ? (row[mapping[key]] ?? "").trim() : "");
-    return table.rows.map((row) => ({
+    return table.rows.map((row, index) => ({
       name: cell(row, "name"),
+      lotNumber: cell(row, "lotNumber") || String(index + 1),
       category: normalizeCategory(cell(row, "category")),
       proficiency: normalizeProficiency(cell(row, "proficiency")),
       photoUrl: toPhotoUrl(cell(row, "photo")),
@@ -56,7 +58,7 @@ export default function CsvImport({ seasonId, onDone, notify }) {
 
   async function runImport() {
     setBusy(true);
-    const total = { created: 0, linked: 0, skipped: 0, invalid: [] };
+    const total = { created: 0, linked: 0, skipped: 0, lotNumbersUpdated: 0, invalid: [] };
     try {
       for (let start = 0; start < valid.length; start += 100) {
         const chunk = valid.slice(start, start + 100).map(({ rawPhoto, ...player }) => player);
@@ -64,11 +66,15 @@ export default function CsvImport({ seasonId, onDone, notify }) {
         total.created += data.created;
         total.linked += data.linked;
         total.skipped += data.skipped;
+        total.lotNumbersUpdated += data.lotNumbersUpdated || 0;
         total.invalid.push(...data.invalid);
       }
       setReport(total);
       setTable(null);
-      notify({ type: "ok", text: `Imported ${total.created} new player${total.created === 1 ? "" : "s"}${total.skipped ? `, ${total.skipped} already existed` : ""}.` });
+      notify({
+        type: "ok",
+        text: `Imported ${total.created} new player${total.created === 1 ? "" : "s"}${total.skipped ? `, ${total.skipped} already existed` : ""}${total.lotNumbersUpdated ? `, updated ${total.lotNumbersUpdated} lot number${total.lotNumbersUpdated === 1 ? "" : "s"}` : ""}.`,
+      });
       await onDone();
     } catch (error) {
       notify({ type: "error", text: errorText(error, "Import failed") });
@@ -82,7 +88,7 @@ export default function CsvImport({ seasonId, onDone, notify }) {
     <div className="space-y-3">
       <p className="text-sm text-white/70">
         Google Form → Responses → <b>Link to Sheets</b> → in the sheet choose <b>File → Download</b> and select CSV or Excel (.xls/.xlsx), then pick that file here.
-        Existing players are skipped, so running the import twice is safe.
+        If there is no S.No column, the CSV row order becomes the lot number. Existing players are skipped, so running the import twice is safe.
       </p>
       <input type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chooseFile} className="text-sm text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-kpl-gold file:px-4 file:py-2 file:font-semibold file:text-kpl-navy" />
 
@@ -105,10 +111,11 @@ export default function CsvImport({ seasonId, onDone, notify }) {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="text-white/50"><tr><th className="pr-3">Name</th><th className="pr-3">Category</th><th className="pr-3">Proficiency</th><th className="pr-3">Base</th><th>Photo</th></tr></thead>
+              <thead className="text-white/50"><tr><th className="pr-3">S.No</th><th className="pr-3">Name</th><th className="pr-3">Category</th><th className="pr-3">Proficiency</th><th className="pr-3">Base</th><th>Photo</th></tr></thead>
               <tbody>
                 {players.slice(0, 5).map((p, index) => (
                   <tr key={index} className="border-t border-white/10">
+                    <td className="py-1 pr-3">{p.lotNumber || "—"}</td>
                     <td className="py-1 pr-3">{p.name || <span className="text-red-300">missing</span>}</td>
                     <td className="pr-3">{p.category}</td>
                     <td className="pr-3">{p.proficiency || "—"}</td>
@@ -136,7 +143,7 @@ export default function CsvImport({ seasonId, onDone, notify }) {
 
       {report && (
         <div className="rounded-lg border border-emerald-500/40 bg-emerald-900/30 p-3 text-sm">
-          <p>Added {report.created} new, {report.linked} linked from earlier seasons, {report.skipped} skipped (already in this season).</p>
+          <p>Added {report.created} new, {report.linked} linked from earlier seasons, {report.skipped} skipped (already in this season){report.lotNumbersUpdated ? `, ${report.lotNumbersUpdated} lot numbers updated` : ""}.</p>
           {report.invalid.length > 0 && (
             <p className="mt-1 text-amber-200">Not imported: {report.invalid.map((item) => `row ${item.row} (${item.reason})`).join(", ")}</p>
           )}

@@ -23,7 +23,9 @@ export default function PlayersPanel({ seasonId, players, auctionLive, seasonAct
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return players.filter((p) =>
-      (!term || p.name.toLowerCase().includes(term)) && (!status || p.status === status) && (!category || p.category === category));
+      (!term || p.name.toLowerCase().includes(term) || String(p.lotNumber ?? "").includes(term)) &&
+      (!status || p.status === status) &&
+      (!category || p.category === category));
   }, [players, search, status, category]);
 
   async function remove(player) {
@@ -68,7 +70,7 @@ export default function PlayersPanel({ seasonId, players, auctionLive, seasonAct
           <p className="text-sm text-white/60">{counts.total} players · {counts.pool} in pool · {counts.sold} sold · {counts.unsold} unsold</p>
         </div>
         <div className="mb-3 flex flex-wrap gap-2">
-          <input aria-label="Search players" placeholder="Search by name..." className="input !w-52" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input aria-label="Search players" placeholder="Search by name or lot..." className="input !w-52" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select aria-label="Status" className="input !w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Any status</option>
             <option value="UNSOLD_POOL">In pool</option>
@@ -102,6 +104,7 @@ export default function PlayersPanel({ seasonId, players, auctionLive, seasonAct
                   <PlayerPhoto player={player} className="h-12 w-10 shrink-0 rounded" textClass="text-base" />
                   <div className="min-w-0 flex-1">
                     {/* Every player in the pool links to their profile page */}
+                    {player.lotNumber != null && <span className="mr-2 text-sm text-white/60">Lot {player.lotNumber}</span>}
                     <Link to={`/players/${player.id}`} className="font-display text-lg font-semibold text-kpl-gold hover:underline">{player.name}</Link>
                     <p className="text-xs text-white/60">
                       {[player.category, player.proficiency].filter(Boolean).join(" · ")} · base {fmt(player.basePrice)}

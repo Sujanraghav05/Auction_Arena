@@ -66,6 +66,9 @@ export function detectColumns(headers) {
     proficiency: find(/(proficien|batting hand|handed|\bhand\b|batting style|^style)/),
     photo: find(/(photo|image|picture|\bpic\b|upload|drive)/),
     basePrice: find(/(base price|^price)/),
+    lotNumber: headers.findIndex((header) =>
+      /^(sno|slno|srno|serial(?:no|number)?|lot(?:no|number)?)$/.test(header.toLowerCase().replace(/[^a-z0-9]/g, ""))
+    ),
   };
 }
 

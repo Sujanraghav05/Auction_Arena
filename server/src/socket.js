@@ -175,7 +175,7 @@ async function startPlayer(playerId, seasonId) {
     ...idleState(),
     seasonId,
     playerId,
-    player,
+    player: { ...player, lotNumber: result.lotNumber },
     basePrice: player.basePrice,
     currentBid: player.basePrice,
     nextBid: player.basePrice, // the first bid may be the base price itself

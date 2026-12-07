@@ -82,3 +82,12 @@ export function parseBasePrice(raw, fallback = 500) {
   if (!Number.isSafeInteger(n) || n <= 0 || n > 1_000_000) throw new ValidationError("Base price must be a positive whole number");
   return n;
 }
+
+export function parseLotNumber(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === "") return null;
+  const n = Number(String(raw).trim());
+  if (!Number.isSafeInteger(n) || n <= 0 || n > 1_000_000) {
+    throw new ValidationError("S.No / lot number must be a positive whole number");
+  }
+  return n;
+}

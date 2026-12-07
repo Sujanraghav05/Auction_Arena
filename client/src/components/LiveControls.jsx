@@ -81,7 +81,7 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
           <p className="text-xs uppercase tracking-wider text-white/50">Start the next player ({pool.filter((p) => p.status === "UNSOLD_POOL").length} left in the pool)</p>
           <select className="input" value={nextPlayerId} onChange={(e) => setNextPlayerId(e.target.value)} disabled={pool.length === 0}>
             {pool.length === 0 && <option value="">Pool is empty</option>}
-            {pool.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.category}{p.status === "UNSOLD" ? " (unsold earlier)" : ""}</option>)}
+            {pool.map((p) => <option key={p.id} value={p.id}>{p.lotNumber != null ? `Lot ${p.lotNumber} · ` : ""}{p.name} — {p.category}{p.status === "UNSOLD" ? " (unsold earlier)" : ""}</option>)}
           </select>
           <div className="flex gap-2">
             <button onClick={() => start(nextPlayerId)} disabled={!nextPlayerId} className="btn btn-gold flex-1">Start this player</button>
