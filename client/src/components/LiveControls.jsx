@@ -8,7 +8,12 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
   const [teamId, setTeamId] = useState("");
   const [amount, setAmount] = useState("");
   const [nextPlayerId, setNextPlayerId] = useState("");
+  const [lotNumber, setLotNumber] = useState("");
   const [step, setStep] = useState(state?.bidStep ?? 100);
+  const matchingLots = pool.filter(
+    (player) => player.lotNumber != null && lotNumber.trim() !== "" && Number(player.lotNumber) === Number(lotNumber)
+  );
+  const playerForLot = matchingLots.length === 1 ? matchingLots[0] : null;
 
   // Suggest the lowest valid bid whenever the bidding changes.
   useEffect(() => {
@@ -37,7 +42,15 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
   }
 
   function start(playerId) {
-    if (playerId) socket.emit("admin:startPlayer", { playerId, seasonId });
+    if (playerId) {
+      socket.emit("admin:startPlayer", { playerId, seasonId });
+      setLotNumber("");
+    }
+  }
+
+  function startByLot(event) {
+    event.preventDefault();
+    if (playerForLot) start(playerForLot.id);
   }
 
   function startRandom() {
@@ -79,9 +92,30 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
       ) : (
         <div className="space-y-2 rounded-lg border border-white/10 p-3">
           <p className="text-xs uppercase tracking-wider text-white/50">Start the next player ({pool.filter((p) => p.status === "UNSOLD_POOL").length} left in the pool)</p>
+          <form onSubmit={startByLot} className="space-y-2">
+            <label className="label" htmlFor="auction-lot-number">Start by lot number</label>
+            <div className="flex gap-2">
+              <input
+                id="auction-lot-number"
+                type="number"
+                min="1"
+                step="1"
+                className="input"
+                placeholder="Enter lot no."
+                value={lotNumber}
+                onChange={(event) => setLotNumber(event.target.value)}
+              />
+              <button type="submit" disabled={!playerForLot} className="btn btn-gold whitespace-nowrap">
+                Start this lot
+              </button>
+            </div>
+            {lotNumber && matchingLots.length === 0 && <p className="text-xs text-amber-200">No available player has lot number {lotNumber}.</p>}
+            {matchingLots.length > 1 && <p className="text-xs text-red-200">Lot number {lotNumber} is assigned to multiple players. Choose by name below.</p>}
+            {playerForLot && <p className="text-xs text-white/70">Selected: {playerForLot.name}</p>}
+          </form>
           <select className="input" value={nextPlayerId} onChange={(e) => setNextPlayerId(e.target.value)} disabled={pool.length === 0}>
             {pool.length === 0 && <option value="">Pool is empty</option>}
-            {pool.map((p) => <option key={p.id} value={p.id}>{p.lotNumber != null ? `Lot ${p.lotNumber} · ` : ""}{p.name} — {p.category}{p.status === "UNSOLD" ? " (unsold earlier)" : ""}</option>)}
+            {pool.map((p) => <option key={p.id} value={p.id}>{p.lotNumber != null ? `${p.lotNumber} — ` : ""}{p.name} — {p.category}{p.status === "UNSOLD" ? " (unsold earlier)" : ""}</option>)}
           </select>
           <div className="flex gap-2">
             <button onClick={() => start(nextPlayerId)} disabled={!nextPlayerId} className="btn btn-gold flex-1">Start this player</button>

@@ -47,7 +47,7 @@ Before the real event, press **Seasons → Reset this season's auction** after y
 
 1. In the Form: **Responses → Link to Sheets**. In the sheet: **File → Download** → choose CSV or Microsoft Excel (.xls/.xlsx).
 2. Admin → Player pool → **Import from Google Form** → choose that file.
-3. The site guesses which column is S.No / Name / Category / Proficiency / Photo. Check the dropdowns and the preview, then press Import. S.No is saved as that season's lot number and shown when choosing a player; if no S.No column exists, CSV row order is used. Re-importing updates lot numbers for existing players.
+3. The site guesses which column is S.No / Name / Category / Proficiency / Photo. Check the dropdowns and the preview, then press Import. S.No is saved as that season's lot number; if no S.No column exists, CSV row order is used. In Live Auction, the admin can enter the announced lot number to start that player. Re-importing updates lot numbers for existing players.
 
 **Photos:** Google Forms stores uploaded photos in the form owner's Google Drive. For them to show on the site, open that Drive folder (named like "<form name> (File responses)") → Share → *Anyone with the link: Viewer*.
 Drive links can load slowly or stop working, so for photos that matter use **Edit → choose photo**, which stores the photo in your own database permanently.
