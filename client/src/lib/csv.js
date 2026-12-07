@@ -1,4 +1,5 @@
-// Reads the spreadsheet downloaded from the Google Form (Responses -> Download as CSV).
+// Reads CSV and Excel spreadsheets downloaded from Google Form responses.
+import * as XLSX from "@e965/xlsx";
 
 export function parseCsv(input) {
   const text = String(input).replace(/^\uFEFF/, "");
@@ -29,6 +30,26 @@ export function parseCsv(input) {
   }
   if (field !== "" || row.length) endRow();
   return rows;
+}
+
+export async function parseSpreadsheetFile(file) {
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (extension === "csv") return parseCsv(await file.text());
+  if (extension !== "xls" && extension !== "xlsx") {
+    throw new Error("Choose a CSV, XLS, or XLSX file");
+  }
+
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const firstSheet = workbook.SheetNames[0];
+  if (!firstSheet) return [];
+
+  return XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], {
+    header: 1,
+    defval: "",
+    raw: false,
+  })
+    .map((row) => row.map((value) => String(value ?? "")))
+    .filter((row) => row.some((value) => value.trim() !== ""));
 }
 
 // Guess which spreadsheet column is which, from the question text typed in the Google Form.

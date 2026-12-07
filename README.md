@@ -17,7 +17,7 @@ sponsors, and an admin panel. Built from the AuctionArena project.
 | Points table for all 8 teams | `/points` (public, updates by itself after every sale) |
 | Sponsors from the poster, admin-only editing | `/sponsors` (admin sees Add / Edit / Remove) |
 | Login that never expires | Tokens have no expiry |
-| 104 players from the Google Form | Admin → Player pool → **Import from Google Form (CSV)** |
+| Players from the Google Form | Admin → Player pool → **Import from Google Form** (CSV, XLS, or XLSX) |
 
 ## Update your live site (already deployed on Render + Cloudflare Pages)
 
@@ -45,8 +45,8 @@ Before the real event, press **Seasons → Reset this season's auction** after y
 
 ## Getting the 104 players in from the Google Form
 
-1. In the Form: **Responses → Link to Sheets**. In the sheet: **File → Download → CSV**.
-2. Admin → Player pool → **Import from Google Form (CSV)** → choose the file.
+1. In the Form: **Responses → Link to Sheets**. In the sheet: **File → Download** → choose CSV or Microsoft Excel (.xls/.xlsx).
+2. Admin → Player pool → **Import from Google Form** → choose that file.
 3. The site guesses which column is Name / Category / Proficiency / Photo. Check the dropdowns and the preview, then press Import. Running it twice is safe (existing names are skipped).
 
 **Photos:** Google Forms stores uploaded photos in the form owner's Google Drive. For them to show on the site, open that Drive folder (named like "<form name> (File responses)") → Share → *Anyone with the link: Viewer*.

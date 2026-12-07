@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import api, { errorText } from "../../api.js";
-import { detectColumns, normalizeCategory, normalizeProficiency, parseCsv, toPhotoUrl } from "../../lib/csv.js";
+import { detectColumns, normalizeCategory, normalizeProficiency, parseSpreadsheetFile, toPhotoUrl } from "../../lib/csv.js";
 
 const FIELDS = [
   ["name", "Player name *"],
@@ -22,14 +22,19 @@ export default function CsvImport({ seasonId, onDone, notify }) {
     event.target.value = "";
     if (!file) return;
     setReport(null);
-    const parsed = parseCsv(await file.text());
-    if (parsed.length < 2) {
-      notify({ type: "error", text: "That file has no player rows. Download the responses as CSV from Google Sheets." });
-      return;
+    setTable(null);
+    try {
+      const parsed = await parseSpreadsheetFile(file);
+      if (parsed.length < 2) {
+        notify({ type: "error", text: "That spreadsheet has no player rows. Choose a CSV, XLS, or XLSX file with a header row." });
+        return;
+      }
+      const [headers, ...rows] = parsed;
+      setTable({ headers, rows, fileName: file.name });
+      setMapping(detectColumns(headers));
+    } catch (error) {
+      notify({ type: "error", text: error.message || "Could not read that spreadsheet." });
     }
-    const [headers, ...rows] = parsed;
-    setTable({ headers, rows, fileName: file.name });
-    setMapping(detectColumns(headers));
   }
 
   const players = useMemo(() => {
@@ -76,10 +81,10 @@ export default function CsvImport({ seasonId, onDone, notify }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-white/70">
-        Google Form → Responses → <b>Link to Sheets</b> → in the sheet choose <b>File → Download → CSV</b>, then pick that file here.
+        Google Form → Responses → <b>Link to Sheets</b> → in the sheet choose <b>File → Download</b> and select CSV or Excel (.xls/.xlsx), then pick that file here.
         Existing players are skipped, so running the import twice is safe.
       </p>
-      <input type="file" accept=".csv,text/csv" onChange={chooseFile} className="text-sm text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-kpl-gold file:px-4 file:py-2 file:font-semibold file:text-kpl-navy" />
+      <input type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={chooseFile} className="text-sm text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-kpl-gold file:px-4 file:py-2 file:font-semibold file:text-kpl-navy" />
 
       {table && (
         <div className="space-y-3 rounded-lg border border-white/10 p-3">
