@@ -192,7 +192,6 @@ async function placeBid(teamId, rawAmount) {
 
   const team = await prisma.team.findUnique({ where: { id: teamId } });
   if (!team || team.seasonId !== state.seasonId) throw new AuctionActionError("That team is not part of the active season");
-  if (team.id === state.leadingTeamId) throw new AuctionActionError(`${team.name} already has the highest bid`);
 
   const bought = await prisma.auctionResult.count({
     where: { seasonId: state.seasonId, teamId: team.id, status: "SOLD" },

@@ -40,7 +40,7 @@ export default function AuctionRoom() {
   const myTeam = user?.role === "TEAM" ? points?.teams.find((team) => team.id === user.teamId) : null;
   const live = state?.status === "live";
   const iAmLeading = live && myTeam && state.leadingTeamId === myTeam.id;
-  const canBidNow = live && myTeam && myTeam.playersPending > 0 && !iAmLeading;
+  const canBidNow = live && myTeam && myTeam.playersPending > 0;
 
   function bid(amount) {
     socket?.emit("bid:place", { amount: Number(amount) });
@@ -83,11 +83,15 @@ export default function AuctionRoom() {
               {live ? (
                 <>
                   <button onClick={() => bid(state.nextBid)} disabled={!canBidNow || state.nextBid > myTeam.maxBid} className="btn btn-gold w-full !py-4 text-lg">
-                    {iAmLeading ? "You have the highest bid" : myTeam.playersPending === 0 ? "Your squad is complete" : `Bid ${fmtPrice(state.nextBid)}`}
+                    {myTeam.playersPending === 0
+                      ? "Your squad is complete"
+                      : iAmLeading
+                        ? state.nextBid > myTeam.maxBid ? "You have the highest bid" : `Raise your bid to ${fmtPrice(state.nextBid)}`
+                        : `Bid ${fmtPrice(state.nextBid)}`}
                   </button>
                   {canBidNow && (
                     <form onSubmit={(event) => { event.preventDefault(); bid(custom); setCustom(""); }} className="flex gap-2">
-                      <input type="number" min={state.nextBid} placeholder="Or type your own bid" className="input" value={custom} onChange={(e) => setCustom(e.target.value)} />
+                      <input type="number" min={state.nextBid} max={myTeam.maxBid} placeholder="Or type your own bid" className="input" value={custom} onChange={(e) => setCustom(e.target.value)} />
                       <button disabled={!custom} className="btn btn-ghost whitespace-nowrap">Bid this</button>
                     </form>
                   )}
