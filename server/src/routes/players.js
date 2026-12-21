@@ -294,19 +294,37 @@ router.put("/:id", ...admin, async (req, res) => {
 // Admin: remove a player (not allowed once sold or while being auctioned)
 router.delete("/:id", ...admin, async (req, res) => {
   try {
-    const player = await prisma.player.findUnique({
-      where: { id: req.params.id },
-      select: { status: true, results: { select: { status: true } } },
+    const result = await prisma.$transaction(async (tx) => {
+      const player = await tx.player.findUnique({
+        where: { id: req.params.id },
+        select: {
+          status: true,
+          results: { select: { seasonId: true, lotNumber: true, status: true } },
+        },
+      });
+      if (!player) return { error: "Player not found", status: 404 };
+      if (player.status === "IN_AUCTION" || player.results.some((r) => r.status === "SOLD" || r.status === "IN_AUCTION")) {
+        return {
+          error: "This player has been sold or is being auctioned. Reset the season first.",
+          status: 400,
+        };
+      }
+
+      let renumbered = 0;
+      for (const result of player.results) {
+        if (result.lotNumber === null) continue;
+        const updated = await tx.auctionResult.updateMany({
+          where: { seasonId: result.seasonId, lotNumber: { gt: result.lotNumber } },
+          data: { lotNumber: { decrement: 1 } },
+        });
+        renumbered += updated.count;
+      }
+      await tx.auctionResult.deleteMany({ where: { playerId: req.params.id } });
+      await tx.player.delete({ where: { id: req.params.id } });
+      return { renumbered };
     });
-    if (!player) return res.status(404).json({ error: "Player not found" });
-    if (player.status === "IN_AUCTION" || player.results.some((r) => r.status === "SOLD" || r.status === "IN_AUCTION")) {
-      return res.status(400).json({ error: "This player has been sold or is being auctioned. Reset the season first." });
-    }
-    await prisma.$transaction([
-      prisma.auctionResult.deleteMany({ where: { playerId: req.params.id } }),
-      prisma.player.delete({ where: { id: req.params.id } }),
-    ]);
-    res.status(204).send();
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    res.json({ renumbered: result.renumbered });
   } catch (error) {
     console.error("Failed to delete player:", error);
     res.status(500).json({ error: "Could not delete player" });

@@ -31,8 +31,11 @@ export default function PlayersPanel({ seasonId, players, auctionLive, seasonAct
   async function remove(player) {
     if (!window.confirm(`Delete ${player.name}? This removes them from the pool.`)) return;
     try {
-      await api.delete(`/api/players/${player.id}`);
-      notify({ type: "ok", text: `${player.name} was deleted.` });
+      const { data } = await api.delete(`/api/players/${player.id}`);
+      notify({
+        type: "ok",
+        text: `${player.name} was deleted${data.renumbered ? " and later lot numbers were adjusted" : ""}.`,
+      });
       await reload();
     } catch (error) {
       notify({ type: "error", text: errorText(error, "Could not delete the player") });
