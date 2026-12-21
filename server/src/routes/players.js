@@ -112,6 +112,13 @@ router.post("/", ...admin, async (req, res) => {
 
     const photo = parsePhotoInput(req.body.photo);
     const player = await prisma.$transaction(async (tx) => {
+      const lockedSeason = await tx.$queryRaw`SELECT id FROM "Season" WHERE id = ${seasonId} FOR UPDATE`;
+      if (lockedSeason.length === 0) throw new Error("Season disappeared while adding the player");
+      const latestLot = await tx.auctionResult.aggregate({
+        where: { seasonId },
+        _max: { lotNumber: true },
+      });
+      const lotNumber = (latestLot._max.lotNumber ?? 0) + 1;
       const created = await tx.player.create({
         data: {
           name,
@@ -125,10 +132,10 @@ router.post("/", ...admin, async (req, res) => {
         select: PLAYER_LIST_SELECT,
       });
       await tx.auctionResult.create({
-        data: { playerId: created.id, seasonId, status: "UNSOLD_POOL" },
+        data: { playerId: created.id, seasonId, status: "UNSOLD_POOL", lotNumber },
       });
-      return created;
-    });
+      return { ...created, lotNumber };
+    }, { maxWait: 10000, timeout: 15000 });
     res.status(201).json(toPublicPlayer(player));
   } catch (error) {
     if (error instanceof ValidationError) return res.status(400).json({ error: error.message });
