@@ -96,6 +96,11 @@ export async function initSocket(server) {
       socket.emit("auction:bidAccepted", { amount });
     });
 
+    on("admin:manualSell", async ({ teamId, amount }) => {
+      await requireAdmin(socket);
+      await manuallySell(teamId, amount);
+    });
+
     on("admin:undoBid", async () => {
       await requireAdmin(socket);
       undoLastBid();
@@ -287,6 +292,66 @@ async function endAuction() {
   });
 
   state = { ...state, status: outcome.toLowerCase() };
+  broadcast();
+  io?.emit("points:changed");
+}
+
+async function manuallySell(teamId, rawAmount) {
+  if (state.status !== "live" || !state.playerId) throw new AuctionActionError("There is no live auction to finalize");
+  if (!teamId) throw new AuctionActionError("Choose the team the player was sold to");
+
+  const amount = Number(rawAmount);
+  if (!Number.isSafeInteger(amount) || amount < state.basePrice) {
+    throw new AuctionActionError(`Final bid must be a whole number at least ${state.basePrice}`);
+  }
+
+  const { playerId, seasonId } = state;
+  const teamName = await prisma.$transaction(async (tx) => {
+    const team = await tx.team.findUnique({ where: { id: teamId } });
+    if (!team || team.seasonId !== seasonId) {
+      throw new AuctionActionError("That team is not part of the active season");
+    }
+
+    const bought = await tx.auctionResult.count({
+      where: { seasonId, teamId: team.id, status: "SOLD" },
+    });
+    const slots = auctionSlotsFor(team);
+    if (bought >= slots) throw new AuctionActionError(`${team.name} already has a full squad`);
+
+    const stillNeededAfter = slots - bought - 1;
+    const maxBid = team.purseLeft - stillNeededAfter * MIN_PLAYER_PRICE;
+    if (amount > maxBid) {
+      throw new AuctionActionError(
+        `${team.name} can pay at most ${Math.max(0, maxBid)} points while keeping enough points for the rest of its squad`
+      );
+    }
+
+    const charged = await tx.team.updateMany({
+      where: { id: team.id, seasonId, purseLeft: { gte: amount } },
+      data: { purseLeft: { decrement: amount } },
+    });
+    if (charged.count !== 1) throw new AuctionActionError("The team does not have enough points left. Nothing was saved.");
+
+    await tx.auctionResult.update({
+      where: { playerId_seasonId: { playerId, seasonId } },
+      data: { status: "SOLD", teamId: team.id, soldPrice: amount, soldAt: new Date() },
+    });
+    await tx.player.update({ where: { id: playerId }, data: { status: "SOLD" } });
+    return team.name;
+  });
+
+  state = {
+    ...state,
+    currentBid: amount,
+    nextBid: amount + bidStep,
+    leadingTeamId: teamId,
+    leadingTeamName: teamName,
+    bidHistory: [
+      ...state.bidHistory,
+      { id: `${Date.now()}-${state.bidHistory.length}`, teamId, teamName, amount, createdAt: Date.now() },
+    ].slice(-50),
+    status: "sold",
+  };
   broadcast();
   io?.emit("points:changed");
 }

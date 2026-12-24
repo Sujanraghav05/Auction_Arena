@@ -7,6 +7,8 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
   const live = state?.status === "live";
   const [teamId, setTeamId] = useState("");
   const [amount, setAmount] = useState("");
+  const [saleTeamId, setSaleTeamId] = useState("");
+  const [saleAmount, setSaleAmount] = useState("");
   const [nextPlayerId, setNextPlayerId] = useState("");
   const [lotNumber, setLotNumber] = useState("");
   const [step, setStep] = useState(state?.bidStep ?? 100);
@@ -19,6 +21,12 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
   useEffect(() => {
     if (live) setAmount(String(state.nextBid));
   }, [live, state?.nextBid, state?.playerId]);
+  useEffect(() => {
+    if (live) {
+      setSaleTeamId(state.leadingTeamId || "");
+      setSaleAmount(String(state.currentBid || state.basePrice));
+    }
+  }, [live, state?.playerId, state?.leadingTeamId, state?.currentBid, state?.basePrice]);
   useEffect(() => {
     if (state?.bidStep) setStep(state.bidStep);
   }, [state?.bidStep]);
@@ -39,6 +47,15 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
     event.preventDefault();
     if (!teamId) return;
     socket.emit("admin:bidFor", { teamId, amount: Number(amount) });
+  }
+
+  function recordFinalSale(event) {
+    event.preventDefault();
+    const team = teams.find((item) => item.id === saleTeamId);
+    if (!team) return;
+    if (window.confirm(`Record ${state.player.name} as sold to ${team.name} for ${fmtPrice(Number(saleAmount))}? This will finalize the auction.`)) {
+      socket.emit("admin:manualSell", { teamId: saleTeamId, amount: Number(saleAmount) });
+    }
   }
 
   function start(playerId) {
@@ -87,6 +104,32 @@ export default function LiveControls({ socket, state, teams = [], pool = [], sea
             <button type="button" onClick={() => socket.emit("admin:undoBid")} disabled={!state.bidHistory?.length} className="btn btn-ghost w-full !py-1">
               Undo last bid
             </button>
+          </form>
+
+          <form onSubmit={recordFinalSale} className="space-y-2 rounded-lg border border-kpl-gold/40 p-3">
+            <p className="text-xs uppercase tracking-wider text-kpl-gold">Manually record final sale</p>
+            <select required aria-label="Team player was sold to" className="input" value={saleTeamId} onChange={(e) => setSaleTeamId(e.target.value)}>
+              <option value="">Choose sold-to team...</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id} disabled={team.playersPending === 0}>
+                  {team.name} — {fmt(team.pointsLeft)} left, {team.playersPending} to buy
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={state.basePrice}
+                step="1"
+                required
+                className="input"
+                value={saleAmount}
+                onChange={(e) => setSaleAmount(e.target.value)}
+                aria-label="Final sale bid"
+              />
+              <button disabled={!saleTeamId} className="btn btn-gold whitespace-nowrap">Record sale</button>
+            </div>
+            <p className="text-xs text-white/50">Use this to enter the final bid and sold-to team directly.</p>
           </form>
         </>
       ) : (
