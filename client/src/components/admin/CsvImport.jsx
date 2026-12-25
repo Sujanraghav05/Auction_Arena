@@ -8,7 +8,7 @@ const FIELDS = [
   ["category", "Category"],
   ["proficiency", "Proficiency"],
   ["photo", "Photo link"],
-  ["basePrice", "Base price (blank = 500)"],
+  ["basePrice", "Base price (blank = 200)"],
 ];
 
 // Import all registered players at once from the Google Form responses spreadsheet.
@@ -119,7 +119,7 @@ export default function CsvImport({ seasonId, onDone, notify }) {
                     <td className="py-1 pr-3">{p.name || <span className="text-red-300">missing</span>}</td>
                     <td className="pr-3">{p.category}</td>
                     <td className="pr-3">{p.proficiency || "—"}</td>
-                    <td className="pr-3">{p.basePrice || "500"}</td>
+                    <td className="pr-3">{p.basePrice || "200"}</td>
                     <td>{p.photoUrl ? "link ok" : "—"}</td>
                   </tr>
                 ))}
