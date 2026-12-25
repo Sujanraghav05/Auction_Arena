@@ -76,7 +76,7 @@ export function cleanName(raw) {
   return String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
-export function parseBasePrice(raw, fallback = 500) {
+export function parseBasePrice(raw, fallback = 200) {
   if (raw === undefined || raw === null || raw === "") return fallback;
   const n = Number(raw);
   if (!Number.isSafeInteger(n) || n <= 0 || n > 1_000_000) throw new ValidationError("Base price must be a positive whole number");

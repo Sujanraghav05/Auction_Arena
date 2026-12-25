@@ -11,7 +11,7 @@ sponsors, and an admin panel. Built from the AuctionArena project.
 |---|---|
 | Home page like the poster | `/` (KPL header, active season name, Drugs Free Society, live player card, sponsors) |
 | Player profile like the poster | `/players/:id` (photo, Name, Proficiency, Category, Base Price, auction rate history) |
-| Only category, proficiency, name, image, base price (default 500) | No matches / runs / average anywhere |
+| Only category, proficiency, name, image, base price (default 200) | No matches / runs / average anywhere |
 | No timer, but an End Auction button | Admin → Live auction → **End Auction** (also shown on the Live Auction page for the admin) |
 | Every player in the admin pool links to their profile | Admin → Player pool |
 | Points table for all 8 teams | `/points` (public, updates by itself after every sale) |

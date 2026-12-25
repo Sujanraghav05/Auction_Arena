@@ -13,4 +13,4 @@ export const PRICE_UNIT_BEFORE = false;
 
 export const CATEGORIES = ["Batsman", "Bowler", "All Rounder", "Wicketkeeper"];
 export const PROFICIENCIES = ["Right Hand", "Left Hand"];
-export const DEFAULT_BASE_PRICE = 500;
+export const DEFAULT_BASE_PRICE = 200;

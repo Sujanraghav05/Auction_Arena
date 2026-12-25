@@ -77,7 +77,7 @@ model Player {
   photoUrl     String?         // external image link (for example a Google Drive thumbnail)
   photoData    String?         // uploaded photo, stored as a data URL and served via /api/players/:id/photo
   hasPhotoData Boolean         @default(false)
-  basePrice    Int             @default(500)
+  basePrice    Int             @default(200)
   status       PlayerStatus    @default(UNSOLD_POOL)
   bowlingStyle String?         // legacy, no longer used
   stats        Json?           // legacy, no longer used
