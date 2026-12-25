@@ -30,6 +30,22 @@ export async function recoverInterruptedAuction() {
   await prisma.player.updateMany({ where: { status: "IN_AUCTION" }, data: { status: "UNSOLD_POOL" } });
 }
 
+export async function migrateBasePriceDefaults() {
+  const migrationKey = "basePriceDefaultMigratedTo200";
+  const done = await prisma.setting.findUnique({ where: { key: migrationKey } });
+  if (done) return;
+
+  await prisma.player.updateMany({
+    where: { basePrice: 500 },
+    data: { basePrice: 200 },
+  });
+  await prisma.setting.upsert({
+    where: { key: migrationKey },
+    update: { value: "1" },
+    create: { key: migrationKey, value: "1" },
+  });
+}
+
 export async function readSetting(key) {
   const row = await prisma.setting.findUnique({ where: { key } });
   return row?.value ?? null;
