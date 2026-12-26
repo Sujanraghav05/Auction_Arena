@@ -43,9 +43,9 @@ model Season {
   auctionResults AuctionResult[]
 }
 
-// Points rules per team (KPL): totalPoints 50,000. The captain and the icon player are
-// fixed and cost fixedPoints (20,000 together), so budget = totalPoints - fixedPoints = 30,000
-// is what the team can spend in the auction. purseLeft is what is still unspent.
+// Points rules per team (KPL): totalPoints 50,000. The captain and icon player are
+// fixed and cost fixedPoints (20,000 together), leaving 30,000 to buy 11 auction players.
+// squadSize includes the two fixed players; purseLeft is the unspent auction budget.
 model Team {
   id          String          @id @default(cuid())
   name        String
@@ -57,7 +57,7 @@ model Team {
   iconPlayerId    String?
   totalPoints Int             @default(50000)
   fixedPoints Int             @default(20000)
-  squadSize   Int             @default(11) // captain + icon + auctioned players
+  squadSize   Int             @default(13) // captain + icon + 11 auctioned players
   budget      Int             @default(30000)
   purseLeft   Int             @default(30000)
   seasonId    String

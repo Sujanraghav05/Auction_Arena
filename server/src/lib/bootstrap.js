@@ -46,6 +46,24 @@ export async function migrateBasePriceDefaults() {
   });
 }
 
+export async function migrateDefaultSquadSize() {
+  const migrationKey = "defaultSquadSizeMigratedTo13";
+  const done = await prisma.setting.findUnique({ where: { key: migrationKey } });
+  if (done) return;
+
+  await prisma.$transaction([
+    prisma.team.updateMany({
+      where: { squadSize: 11 },
+      data: { squadSize: 13 },
+    }),
+    prisma.setting.upsert({
+      where: { key: migrationKey },
+      update: { value: "1" },
+      create: { key: migrationKey, value: "1" },
+    }),
+  ]);
+}
+
 export async function readSetting(key) {
   const row = await prisma.setting.findUnique({ where: { key } });
   return row?.value ?? null;

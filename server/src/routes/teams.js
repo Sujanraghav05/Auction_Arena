@@ -64,7 +64,7 @@ function wholeNumber(value, label, { min = 0, max = 10_000_000 } = {}) {
 function readPointsRules(body, current = {}) {
   const totalPoints = wholeNumber(body.totalPoints ?? current.totalPoints ?? 50000, "Total points", { min: 1 });
   const fixedPoints = wholeNumber(body.fixedPoints ?? current.fixedPoints ?? 20000, "Captain + icon points", { min: 0 });
-  const squadSize = wholeNumber(body.squadSize ?? current.squadSize ?? 11, "Squad size", { min: FIXED_SLOTS + 1, max: 40 });
+  const squadSize = wholeNumber(body.squadSize ?? current.squadSize ?? 13, "Squad size", { min: FIXED_SLOTS + 1, max: 40 });
   if (fixedPoints >= totalPoints) {
     const error = new Error("Captain + icon points must be less than the total points");
     error.isValidation = true;

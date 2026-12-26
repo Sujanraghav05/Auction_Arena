@@ -82,7 +82,7 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assi
     iconPlayerId: initial?.iconPlayerId || "",
     totalPoints: initial?.totalPoints ?? 50000,
     fixedPoints: initial?.fixedPoints ?? 20000,
-    squadSize: initial?.squadSize ?? 11,
+    squadSize: initial?.squadSize ?? 13,
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

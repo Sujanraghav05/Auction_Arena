@@ -35,7 +35,7 @@ sponsors, and an admin panel. Built from the AuctionArena project.
 ## First-time setup (about 10 minutes)
 
 1. Log in as admin → **Admin → Seasons** → create or rename a season → **Make active**.
-2. **Teams** tab → add the 8 teams (name, short name, captain, icon). Defaults are 50,000 total, 20,000 for captain + icon, squad of 11.
+2. **Teams** tab → add the 8 teams (name, short name, captain, icon). Defaults are 50,000 total, 20,000 for captain + icon, and 30,000 for 11 auction players (13 total including captain + icon).
 3. **Player pool** tab → import the Google Form players (below) or add them one by one.
 4. Every captain registers on the site. Then **Users** tab → set them to *Team captain* and pick their team.
 5. **Live auction** tab → pick a player → **Start this player**. Captains bid on their phones; the admin can also bid for a team and undo a mistaken bid.
@@ -54,7 +54,7 @@ Drive links can load slowly or stop working, so for photos that matter use **Edi
 
 ## Auction rules built in
 
-- Each team has 50,000 points. Captain + icon are fixed and cost 20,000 together, leaving 30,000 to spend on 9 players (squad of 11). All three numbers can be edited per team.
+- Each team has 50,000 points. Captain + icon are fixed and cost 20,000 together, leaving 30,000 to spend on 11 auction players (squad of 13 total). All three numbers can be edited per team.
 - A team can never bid so much that it cannot afford the rest of its squad: it must keep 500 points (`MIN_PLAYER_PRICE`) for every empty slot.
 - The first bid can be the base price; after that each bid must beat the last by the minimum raise (default 100, the admin can change it live).
 - Any team can place the next valid bid, including the team currently in the lead. Accepted bids are broadcast to everyone in the live auction.

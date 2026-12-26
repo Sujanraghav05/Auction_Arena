@@ -11,7 +11,7 @@ import auctionRoutes from "./routes/auction.js";
 import userRoutes from "./routes/users.js";
 import sponsorRoutes from "./routes/sponsors.js";
 import { initSocket } from "./socket.js";
-import { migrateBasePriceDefaults, seedDefaultSponsors, recoverInterruptedAuction } from "./lib/bootstrap.js";
+import { migrateBasePriceDefaults, migrateDefaultSquadSize, seedDefaultSponsors, recoverInterruptedAuction } from "./lib/bootstrap.js";
 
 const app = express();
 // CLIENT_URL may list several sites separated by commas (for example the pages.dev link and a custom domain).
@@ -53,6 +53,7 @@ async function start() {
   try {
     await recoverInterruptedAuction();
     await migrateBasePriceDefaults();
+    await migrateDefaultSquadSize();
     await seedDefaultSponsors();
   } catch (error) {
     // Do not block the site if the database is briefly unreachable; log it and carry on.
