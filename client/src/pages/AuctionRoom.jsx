@@ -7,6 +7,7 @@ import { fmt, fmtPrice } from "../lib/format.js";
 import PlayerCard from "../components/PlayerCard.jsx";
 import BidStatus from "../components/BidStatus.jsx";
 import LiveControls from "../components/LiveControls.jsx";
+import SponsorStrip from "../components/SponsorStrip.jsx";
 
 export default function AuctionRoom() {
   const { user } = useAuth();
@@ -143,6 +144,8 @@ export default function AuctionRoom() {
           </div>
         </aside>
       </div>
+
+      <SponsorStrip />
     </div>
   );
 }

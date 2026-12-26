@@ -30,7 +30,7 @@ export default function SponsorStrip() {
         {sponsors.map((sponsor) => {
           const card = (
             <div className="flex h-24 items-center justify-center rounded-xl border-2 border-kpl-gold/60 bg-white p-2 shadow-lg">
-              <img src={assetUrl(sponsor.logoUrl)} alt={sponsor.name} loading="lazy" className="max-h-full max-w-full object-contain" />
+              <img src={assetUrl(sponsor.logoUrl)} alt={sponsor.name} loading="lazy" className="h-full w-full object-contain" />
             </div>
           );
           return sponsor.websiteUrl ? (
