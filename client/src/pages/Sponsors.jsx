@@ -17,7 +17,7 @@ function LogoPicker({ value, onChange, onError }) {
   return (
     <div className="flex items-center gap-3">
       <div className="flex h-16 w-28 items-center justify-center rounded-lg bg-white p-1">
-        {value ? <img src={assetUrl(value)} alt="Logo preview" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-500">No logo</span>}
+        {value ? <img src={assetUrl(value)} alt="Logo preview" className="h-full w-full object-contain" /> : <span className="text-xs text-slate-500">No logo</span>}
       </div>
       <input type="file" accept="image/*" onChange={pick} className="min-w-0 text-xs text-white/70 file:mr-2 file:rounded file:border-0 file:bg-white/15 file:px-3 file:py-1.5 file:text-white" />
     </div>
@@ -134,7 +134,7 @@ export default function Sponsors() {
             ) : (
               <>
                 <div className="flex h-32 items-center justify-center rounded-xl border-2 border-kpl-gold/60 bg-white p-3">
-                  <img src={assetUrl(sponsor.logoUrl)} alt={sponsor.name} loading="lazy" className="max-h-full max-w-full object-contain" />
+                  <img src={assetUrl(sponsor.logoUrl)} alt={sponsor.name} loading="lazy" className="h-full w-full object-contain" />
                 </div>
                 <p className="mt-3 text-center font-display text-lg font-semibold">{sponsor.name}</p>
                 {sponsor.websiteUrl && (
