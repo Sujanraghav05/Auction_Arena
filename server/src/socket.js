@@ -1,6 +1,6 @@
 import prisma from "./db.js";
 import { resolveUserFromToken } from "./middleware/auth.js";
-import { DEFAULT_BID_STEP, FIXED_SLOTS, MIN_PLAYER_PRICE } from "./lib/constants.js";
+import { DEFAULT_BID_STEP, FIXED_SLOTS } from "./lib/constants.js";
 import { PLAYER_LIST_SELECT, toPublicPlayer } from "./lib/playerFields.js";
 import { readSetting, writeSetting } from "./lib/bootstrap.js";
 
@@ -204,13 +204,8 @@ async function placeBid(teamId, rawAmount) {
   const slots = auctionSlotsFor(team);
   if (bought >= slots) throw new AuctionActionError(`${team.name} already has a full squad`);
 
-  // Keep enough points to buy every other empty slot at the minimum price.
-  const stillNeededAfter = slots - bought - 1;
-  const maxBid = team.purseLeft - stillNeededAfter * MIN_PLAYER_PRICE;
-  if (amount > maxBid) {
-    throw new AuctionActionError(
-      `${team.name} can bid at most ${Math.max(0, maxBid)} points (${MIN_PLAYER_PRICE} is kept for each of the ${stillNeededAfter} other players still needed)`
-    );
+  if (amount > team.purseLeft) {
+    throw new AuctionActionError(`${team.name} can bid at most ${team.purseLeft} points`);
   }
 
   state.currentBid = amount;
@@ -318,12 +313,8 @@ async function manuallySell(teamId, rawAmount) {
     const slots = auctionSlotsFor(team);
     if (bought >= slots) throw new AuctionActionError(`${team.name} already has a full squad`);
 
-    const stillNeededAfter = slots - bought - 1;
-    const maxBid = team.purseLeft - stillNeededAfter * MIN_PLAYER_PRICE;
-    if (amount > maxBid) {
-      throw new AuctionActionError(
-        `${team.name} can pay at most ${Math.max(0, maxBid)} points while keeping enough points for the rest of its squad`
-      );
+    if (amount > team.purseLeft) {
+      throw new AuctionActionError(`${team.name} can pay at most ${team.purseLeft} points`);
     }
 
     const charged = await tx.team.updateMany({

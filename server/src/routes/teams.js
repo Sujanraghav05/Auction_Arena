@@ -1,7 +1,7 @@
 import { Router } from "express";
 import prisma from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { FIXED_SLOTS, MIN_PLAYER_PRICE } from "../lib/constants.js";
+import { FIXED_SLOTS } from "../lib/constants.js";
 
 const router = Router();
 const admin = [requireAuth, requireRole("ADMIN")];
@@ -185,8 +185,7 @@ router.get("/points", async (req, res) => {
         playersBought: players.length,
         playersPending: pending,
         squadCount: players.length + FIXED_SLOTS,
-        // The most this team may bid right now while still being able to fill its squad.
-        maxBid: Math.max(0, team.purseLeft - Math.max(0, pending - 1) * MIN_PLAYER_PRICE),
+        maxBid: team.purseLeft,
         players,
       };
     });

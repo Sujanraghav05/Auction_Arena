@@ -55,7 +55,7 @@ Drive links can load slowly or stop working, so for photos that matter use **Edi
 ## Auction rules built in
 
 - Each team has 50,000 points. Captain + icon are fixed and cost 20,000 together, leaving 30,000 to spend on 11 auction players (squad of 13 total). All three numbers can be edited per team.
-- A team can never bid so much that it cannot afford the rest of its squad: it must keep 500 points (`MIN_PLAYER_PRICE`) for every empty slot.
+- Teams may bid any amount up to their remaining auction points; no points are reserved for future players.
 - The first bid can be the base price; after that each bid must beat the last by the minimum raise (default 100, the admin can change it live).
 - Any team can place the next valid bid, including the team currently in the lead. Accepted bids are broadcast to everyone in the live auction.
 - A team cannot bid once its squad is full.
