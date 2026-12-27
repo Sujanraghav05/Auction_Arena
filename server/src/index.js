@@ -15,6 +15,7 @@ import {
   migrateBasePriceDefaults,
   migrateDefaultSquadSize,
   migrateFixedPlayerLotNumbers,
+  migrateSequentialAuctionLotNumbers,
   seedDefaultSponsors,
   recoverInterruptedAuction,
 } from "./lib/bootstrap.js";
@@ -61,6 +62,7 @@ async function start() {
     await migrateBasePriceDefaults();
     await migrateDefaultSquadSize();
     await migrateFixedPlayerLotNumbers();
+    await migrateSequentialAuctionLotNumbers();
     await seedDefaultSponsors();
   } catch (error) {
     // Do not block the site if the database is briefly unreachable; log it and carry on.

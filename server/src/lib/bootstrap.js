@@ -1,4 +1,5 @@
 import prisma from "../db.js";
+import { renumberAuctionLots } from "./auctionLots.js";
 
 // The five sponsors printed on the KPL poster. Their logos ship with the website
 // (client/public/sponsors). After the first start, only the admin changes this list.
@@ -94,6 +95,27 @@ export async function migrateFixedPlayerLotNumbers() {
       create: { key: migrationKey, value: "1" },
     }),
   ]);
+}
+
+export async function migrateSequentialAuctionLotNumbers() {
+  const migrationKey = "auctionLotNumbersMadeSequential";
+  const done = await prisma.setting.findUnique({ where: { key: migrationKey } });
+  if (done) return;
+
+  await prisma.$transaction(async (tx) => {
+    const seasons = await tx.auctionResult.findMany({
+      distinct: ["seasonId"],
+      select: { seasonId: true },
+    });
+    for (const { seasonId } of seasons) {
+      await renumberAuctionLots(tx, seasonId);
+    }
+    await tx.setting.upsert({
+      where: { key: migrationKey },
+      update: { value: "1" },
+      create: { key: migrationKey, value: "1" },
+    });
+  });
 }
 
 export async function readSetting(key) {

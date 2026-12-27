@@ -2,19 +2,10 @@ import { Router } from "express";
 import prisma from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { FIXED_SLOTS } from "../lib/constants.js";
+import { renumberAuctionLots } from "../lib/auctionLots.js";
 
 const router = Router();
 const admin = [requireAuth, requireRole("ADMIN")];
-
-async function clearFixedPlayerLots(tx, seasonId, fixed) {
-  const playerIds = [fixed.captainPlayerId, fixed.iconPlayerId].filter(Boolean);
-  if (playerIds.length > 0) {
-    await tx.auctionResult.updateMany({
-      where: { seasonId, playerId: { in: playerIds } },
-      data: { lotNumber: null },
-    });
-  }
-}
 
 async function resolveFixedPlayers(tx, seasonId, captainPlayerId, iconPlayerId, excludeTeamId = null) {
   const captainId = String(captainPlayerId || "").trim() || null;
@@ -251,8 +242,7 @@ router.post("/", ...admin, async (req, res) => {
     const rules = readPointsRules(req.body);
     const team = await prisma.$transaction(async (tx) => {
       const fixed = await resolveFixedPlayers(tx, seasonId, req.body.captainPlayerId, req.body.iconPlayerId);
-      await clearFixedPlayerLots(tx, seasonId, fixed);
-      return tx.team.create({
+      const created = await tx.team.create({
         data: {
           name,
           shortName,
@@ -262,6 +252,8 @@ router.post("/", ...admin, async (req, res) => {
           purseLeft: rules.budget,
         },
       });
+      await renumberAuctionLots(tx, seasonId);
+      return created;
     });
     res.status(201).json(team);
   } catch (error) {
@@ -303,7 +295,11 @@ router.put("/:id", ...admin, async (req, res) => {
         error.isValidation = true;
         throw error;
       }
-      return { team: await tx.team.update({ where: { id: team.id }, data: { ...data, ...rules, purseLeft: rules.budget - spent } }) };
+      const updated = await tx.team.update({ where: { id: team.id }, data: { ...data, ...rules, purseLeft: rules.budget - spent } });
+      if (req.body.captainPlayerId !== undefined || req.body.iconPlayerId !== undefined) {
+        await renumberAuctionLots(tx, team.seasonId);
+      }
+      return { team: updated };
     });
     if (result.notFound) return res.status(404).json({ error: "Team not found" });
     res.json(result.team);
