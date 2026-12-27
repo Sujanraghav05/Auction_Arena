@@ -15,6 +15,7 @@ sponsors, and an admin panel. Built from the AuctionArena project.
 | No timer, but an End Auction button | Admin → Live auction → **End Auction** (also shown on the Live Auction page for the admin) |
 | Every player in the admin pool links to their profile | Admin → Player pool |
 | Points table for all 8 teams | `/points` (public, updates by itself after every sale) |
+| Export final team lists | Admin → Teams → **Export team list (CSV)** |
 | Sponsors from the poster, admin-only editing | `/sponsors` (admin sees Add / Edit / Remove) |
 | Login that never expires | Tokens have no expiry |
 | Players from the Google Form | Admin → Player pool → **Import from Google Form** (CSV, XLS, or XLSX) |

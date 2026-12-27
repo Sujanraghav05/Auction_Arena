@@ -180,7 +180,7 @@ export default function Admin() {
       {tab === "players" && selected && (
         <PlayersPanel seasonId={seasonId} players={players} auctionLive={auctionLive} seasonActive={selected.isActive} onStart={startAuction} reload={loadSeasonData} notify={notify} />
       )}
-      {tab === "teams" && selected && <TeamsPanel seasonId={seasonId} teams={teams} players={players} reload={loadSeasonData} notify={notify} />}
+      {tab === "teams" && selected && <TeamsPanel seasonId={seasonId} seasonName={selected.name} teams={teams} players={players} reload={loadSeasonData} notify={notify} />}
       {tab === "users" && <UsersPanel teams={teams} notify={notify} />}
       {tab === "season" && (
         <SeasonPanel seasons={seasons} seasonId={seasonId} onSelect={setSeasonId} auctionLive={auctionLive} socket={socket} reload={reload} notify={notify} />

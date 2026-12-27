@@ -74,6 +74,57 @@ function PlayerPicker({ label, placeholder, value, onChange, players }) {
   );
 }
 
+function exportTeamList(teams, seasonName) {
+  const headers = [
+    "Season",
+    "Team",
+    "Short Name",
+    "Role",
+    "Player",
+    "Auction Price",
+    "Auction Budget",
+    "Points Used",
+    "Points Left",
+    "Auction Players Bought",
+    "Auction Slots",
+  ];
+  const rows = teams.flatMap((team) => {
+    const roster = [
+      { role: "Captain", player: team.captainName },
+      { role: "Icon", player: team.iconName },
+      ...(team.players || []).map((player) => ({
+        role: "Auction Player",
+        player: player.name,
+        price: player.soldPrice,
+      })),
+    ].filter((member) => member.player);
+    const members = roster.length > 0 ? roster : [{ role: "", player: "" }];
+
+    return members.map((member) => [
+      seasonName,
+      team.name,
+      team.shortName,
+      member.role,
+      member.player,
+      member.price ?? "",
+      team.auctionBudget,
+      team.pointsUsed,
+      team.pointsLeft,
+      team.playersBought,
+      team.auctionSlots,
+    ]);
+  });
+  const escapeCell = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const csv = `\uFEFF${[headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n")}`;
+  const fileName = `${String(seasonName || "season").replace(/[^\w-]+/g, "-")}-team-list.csv`;
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assignedPlayerIds = [] }) {
   const [form, setForm] = useState({
     name: initial?.name || "",
@@ -148,7 +199,7 @@ function TeamForm({ initial, submitLabel, onSubmit, onCancel, players = [], assi
   );
 }
 
-export default function TeamsPanel({ seasonId, teams, players = [], reload, notify }) {
+export default function TeamsPanel({ seasonId, seasonName, teams, players = [], reload, notify }) {
   const [editingId, setEditingId] = useState(null);
   const assignedPlayerIds = (exceptTeamId) => teams
     .filter((team) => team.id !== exceptTeamId)
@@ -183,7 +234,17 @@ export default function TeamsPanel({ seasonId, teams, players = [], reload, noti
       </div>
 
       <div className="panel p-4">
-        <h3 className="mb-3 font-poster text-xl uppercase text-kpl-gold">Teams ({teams.length})</h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-poster text-xl uppercase text-kpl-gold">Teams ({teams.length})</h3>
+          <button
+            type="button"
+            disabled={teams.length === 0}
+            onClick={() => exportTeamList(teams, seasonName)}
+            className="btn btn-ghost"
+          >
+            Export team list (CSV)
+          </button>
+        </div>
         {teams.length === 0 && <p className="text-white/60">No teams in this season yet.</p>}
         <ul className="divide-y divide-white/10">
           {teams.map((team) => (
