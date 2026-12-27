@@ -64,6 +64,38 @@ export async function migrateDefaultSquadSize() {
   ]);
 }
 
+export async function migrateFixedPlayerLotNumbers() {
+  const migrationKey = "fixedPlayerLotNumbersCleared";
+  const done = await prisma.setting.findUnique({ where: { key: migrationKey } });
+  if (done) return;
+
+  const teams = await prisma.team.findMany({
+    select: { seasonId: true, captainPlayerId: true, iconPlayerId: true },
+  });
+  const fixedBySeason = new Map();
+  for (const team of teams) {
+    const assignedIds = [team.captainPlayerId, team.iconPlayerId].filter(Boolean);
+    if (assignedIds.length === 0) continue;
+    const ids = fixedBySeason.get(team.seasonId) || new Set();
+    assignedIds.forEach((id) => ids.add(id));
+    fixedBySeason.set(team.seasonId, ids);
+  }
+
+  await prisma.$transaction([
+    ...Array.from(fixedBySeason, ([seasonId, playerIds]) =>
+      prisma.auctionResult.updateMany({
+        where: { seasonId, playerId: { in: [...playerIds] } },
+        data: { lotNumber: null },
+      })
+    ),
+    prisma.setting.upsert({
+      where: { key: migrationKey },
+      update: { value: "1" },
+      create: { key: migrationKey, value: "1" },
+    }),
+  ]);
+}
+
 export async function readSetting(key) {
   const row = await prisma.setting.findUnique({ where: { key } });
   return row?.value ?? null;

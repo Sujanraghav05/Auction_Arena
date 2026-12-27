@@ -6,6 +6,16 @@ import { FIXED_SLOTS } from "../lib/constants.js";
 const router = Router();
 const admin = [requireAuth, requireRole("ADMIN")];
 
+async function clearFixedPlayerLots(tx, seasonId, fixed) {
+  const playerIds = [fixed.captainPlayerId, fixed.iconPlayerId].filter(Boolean);
+  if (playerIds.length > 0) {
+    await tx.auctionResult.updateMany({
+      where: { seasonId, playerId: { in: playerIds } },
+      data: { lotNumber: null },
+    });
+  }
+}
+
 async function resolveFixedPlayers(tx, seasonId, captainPlayerId, iconPlayerId, excludeTeamId = null) {
   const captainId = String(captainPlayerId || "").trim() || null;
   const iconId = String(iconPlayerId || "").trim() || null;
@@ -241,6 +251,7 @@ router.post("/", ...admin, async (req, res) => {
     const rules = readPointsRules(req.body);
     const team = await prisma.$transaction(async (tx) => {
       const fixed = await resolveFixedPlayers(tx, seasonId, req.body.captainPlayerId, req.body.iconPlayerId);
+      await clearFixedPlayerLots(tx, seasonId, fixed);
       return tx.team.create({
         data: {
           name,
@@ -275,6 +286,7 @@ router.put("/:id", ...admin, async (req, res) => {
           req.body.iconPlayerId !== undefined ? req.body.iconPlayerId : team.iconPlayerId,
           team.id
         );
+        await clearFixedPlayerLots(tx, team.seasonId, fixed);
         Object.assign(data, fixed);
       }
 

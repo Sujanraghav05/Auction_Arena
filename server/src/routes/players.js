@@ -43,7 +43,7 @@ router.get("/", async (req, res) => {
       const visible = includeFixed === "1" ? results : results.filter(({ player }) => !fixedIds.has(player.id));
       return res.json(visible.map(({ player, lotNumber, status: seasonStatus, soldPrice, team }) => ({
         ...toPublicPlayer(player),
-        lotNumber,
+        lotNumber: fixedIds.has(player.id) ? null : lotNumber,
         status: seasonStatus,
         soldPrice,
         team,
@@ -155,6 +155,14 @@ router.post("/bulk", ...admin, async (req, res) => {
     const season = await prisma.season.findUnique({ where: { id: seasonId } });
     if (!season) return res.status(404).json({ error: "Season not found" });
 
+    const assigned = await prisma.team.findMany({
+      where: { seasonId },
+      select: { captainPlayerId: true, iconPlayerId: true },
+    });
+    const fixedPlayerIds = new Set(
+      assigned.flatMap((team) => [team.captainPlayerId, team.iconPlayerId].filter(Boolean))
+    );
+
     const known = await prisma.player.findMany({
       select: {
         id: true,
@@ -191,7 +199,9 @@ router.post("/bulk", ...admin, async (req, res) => {
         const existingResult = existing.results[0];
         if (existingResult) {
           skipped += 1;
-          if (lotNumber !== null && existingResult.lotNumber !== lotNumber) {
+          if (fixedPlayerIds.has(existing.id) && existingResult.lotNumber !== null) {
+            lotNumberUpdates.push({ id: existingResult.id, lotNumber: null });
+          } else if (!fixedPlayerIds.has(existing.id) && lotNumber !== null && existingResult.lotNumber !== lotNumber) {
             lotNumberUpdates.push({ id: existingResult.id, lotNumber });
           }
         } else {
